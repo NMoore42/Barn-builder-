@@ -389,9 +389,11 @@ const OPS={
    Change it here to update his barn; LINK2_BASE below must stay as it is. */
 const HOME_BARN={v:2,b:{wall:14,leanIn:12,siding:'#5f7890',door:'#8d9296'},
   w:{'n-main':['solid',['entry',2.5,3,6.67]],'s-main':['solid',['ohd',8.5,11,12],['ohd',23.5,11,12],['entry',16,3,6.67]],'shop-div':['solid',['slider',12.5,8,8,-1]],
-     'w-main':['solid',['entry',5,3,6.67]],'e-main':['solid',['entry',26,3,6.67]],'shop-w':['solid',['window',5.5,3,3],['window',12,3,3],['window',18.5,3,3]]},
+     'w-main':['solid',['entry',8,3,6.67]],'e-main':['solid',['entry',26,3,6.67]],'shop-w':['solid',['window',5.5,3,3],['window',12,3,3],['window',18.5,3,3]]},
   i:[['loft',39.75,12.25,90,{L:24,W:12,H:8}],['sidestairs',32,7,270,{H:8,side:1}],['fridge',42,2,90,{up:1}],
-     ['car',5.5,40,90],['stove',12.6,33.6,90],['pickup',52,33.5,90],['boat',52,12,90],
+     ['car',5.35,40,90],
+     ['jacketstove',11.6,34.7,90],['shield',11.35,32.38,0,{L:4.8,H:6}],['shield',13.63,35,90,{L:5.3,H:6}],
+     ['duct',11.6,24.75,270],['workbench',6.4,30.5,0],['pickup',52,33.5,90],['boat',52,12,90],
      ['mule',36.75,6,90],['utv',42.5,7,90],['tractor',39.75,31.5,90],['golfcart',39.5,18.5,90]]};
 function topFor(w){const L=w.L;switch(w.def.k){
   case 'gable':return [[0,eave()],[L/2,ridge()],[L,eave()]];
@@ -650,6 +652,32 @@ function pontoon(d){const g=new THREE.Group();trailerBase(g,d,1.6,1.1);
 function boxTrailer(d,col,bodyBase){const g=new THREE.Group();trailerBase(g,d,bodyBase,1.2);box(g,d.L*.84,d.H-bodyBase,d.W,-d.L*.08,bodyBase,0,col);return g;}
 function plain(d,col){const g=new THREE.Group();box(g,d.L,d.H,d.W,0,0,0,col);return g;}
 function legs(g,d,hh,col,t){[-1,1].forEach(a=>[-1,1].forEach(b=>box(g,t,hh,t,a*(d.L/2-t/2),0,b*(d.W/2-t/2),col)));}
+/* roof surface height anywhere over the building (gable over the barn), or null outside it */
+function roofTop(x,z){const r=roofAt(x,z);if(r==null)return null;if(x<XA||x>XB)return r;return eave()+(ridge()-eave())*(1-Math.abs(x-30)/16);}
+/* how tall a chimney at (x,z) must be: 3 ft above the roof it passes through, and 2 ft above any roof within 10 ft (the usual 3-2-10 rule) */
+function chimneyTop(x,z){let top=(roofTop(x,z)||0)+3;for(let dx=-10;dx<=10;dx+=.5)for(let dz=-10;dz<=10;dz+=.5){if(dx*dx+dz*dz>100)continue;const r=roofTop(x+dx,z+dz);if(r!=null)top=Math.max(top,r+2);}return Math.ceil(top*2)/2;}
+/* insulated stainless chimney from the stove top: a flashing collar where it meets the roof, a cap, and a brace to a nearby wall */
+function chimney(g,d,y0){const top=chimneyTop(d.x,d.z),r=d.r*Math.PI/180,steel=0xc9ced3,black=0x23262b;
+  cylY(g,.25,2,0,y0,0,black);cylY(g,.42,top-y0-2,0,y0+2,0,steel);cylY(g,.6,.25,0,top-.05,0,black);
+  const rt=roofTop(d.x,d.z);if(rt!=null)cylY(g,.85,.12,0,rt+.1,0,0x8c8f93);
+  let best=null;for(const id in walls){const w=walls[id];if(w.state!=='solid')continue;const a=w.def.a,px=d.x-a[0],pz=d.z-a[1],u=px*w.dx+pz*w.dz,dist=-px*w.dz+pz*w.dx;
+    if(u<0||u>w.L||Math.abs(dist)>4)continue;const h=hAt(w,u);if(h<=(rt||0)||(best&&Math.abs(dist)>=Math.abs(best.dist)))continue;best={w,dist,h};}
+  if(best){const wx=-best.w.dz*-best.dist,wz=best.w.dx*-best.dist,lx=wx*Math.cos(r)+wz*Math.sin(r),lz=-wx*Math.sin(r)+wz*Math.cos(r),len=Math.hypot(lx,lz)-.25,
+    m=new THREE.Mesh(new THREE.BoxGeometry(len,.15,.15),mat(0x555b63));m.position.set(lx/2*(len/(len+.25)),best.h-.6,lz/2*(len/(len+.25)));m.rotation.y=-Math.atan2(lz,lx);g.add(m);}}
+/* a forced-air wood stove: firebox in a sheet-metal jacket with a blower. Warm air leaves from the top back at d.H and goes 1.6 ft back
+   through the wall it stands 1 ft from; the blower pulls cool air back in low through a grille on the far side of that wall */
+const STUB=1.6;
+function jacketStove(d){const g=new THREE.Group(),body=3.25,jk=0x5a5f66,steel=0xc9ced3,bx=-d.L/2;
+  box(g,d.L,body-.45,d.W,0,.45,0,jk);legs(g,d,.45,0x23262b,.2);box(g,.06,1.3,d.W*.6,d.L/2,1.1,0,0x23262b);box(g,.08,.08,d.W*.3,d.L/2+.06,1.9,0,0xb9bec4);
+  cylY(g,.33,d.H-body,bx+.45,body,0,steel);const sup=new THREE.Mesh(new THREE.CylinderGeometry(.33,.33,STUB+.45,16).rotateZ(Math.PI/2),mat(steel));sup.position.set(bx-STUB/2+.22,d.H,0);g.add(sup);
+  box(g,.6,1,1.1,bx-.3,.4,0,0x3d444d);const ret=new THREE.Mesh(new THREE.CylinderGeometry(.33,.33,STUB-.6,16).rotateZ(Math.PI/2),mat(steel));ret.position.set(bx-.6-(STUB-.6)/2,.9,0);g.add(ret);
+  box(g,.1,1.1,1.6,bx-STUB,.35,0,0xdfe2e5);for(let i=0;i<4;i++)box(g,.12,.06,1.5,bx-STUB-.02,.5+i*.25,0,0x8c8f93);
+  chimney(g,d,body);return g;}
+function shield(d){const g=new THREE.Group();box(g,d.L,d.H-.1,.06,0,.1,d.W/2-.03,0xd4d8dc);
+  for(let i=0;i<=Math.max(1,Math.round(d.L/2));i++)[.5,d.H-.6].forEach(y=>box(g,.12,.12,d.W-.06,-d.L/2+.2+i*(d.L-.4)/Math.max(1,Math.round(d.L/2)),y,-.03,0x8c8f93));return g;}
+function duct(d){const g=new THREE.Group(),steel=0xc9ced3,r=d.W/2,y=d.H;const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.L,18).rotateZ(Math.PI/2),mat(steel));m.position.set(0,y,0);g.add(m);
+  box(g,.9,.35,d.W+.3,d.L/2-.45,y-r-.35,0,0xdfe2e5);for(let i=0;i<4;i++)box(g,.8,.04,.06,d.L/2-.45,y-r-.37,-d.W/2+i*(d.W)/3,0x8c8f93);
+  for(let x=-d.L/2+2;x<d.L/2-1;x+=4)box(g,.08,1.2,.08,x,y+r-.05,0,0x555b63);return g;}
 const JOIST=.9, HIDDEN=new THREE.MeshBasicMaterial({visible:false});
 /* stairs that run along a loft edge and finish on a 3 ft landing (36 in, the usual code minimum) that opens sideways onto the loft.
    They climb toward local +x; d.side says which local z side the loft is on. Steps stay under 7.75 in high and over 10 in deep. */
@@ -706,7 +734,10 @@ const CAT={
     for(let i=0;i<n;i++){box(g,d.L-.14,dh-.12,.05,0,i*dh+.06,d.W/2,0xb4b9be);box(g,d.L*.4,.08,.08,0,i*dh+dh*.62,d.W/2+.04,0x3d444d);}return g;}},
   unitheater:{n:'Hanging unit heater',g:'Heat',L:2.5,W:2,H:2,hang:3.5,dyn:true,b:d=>{const g=new THREE.Group(),y=elev('unitheater');box(g,d.L,d.H,d.W,0,y,0,0xc8641e);box(g,.1,1.5,.1,.8,y+2,0,0x555b63);box(g,.1,1.5,.1,-.8,y+2,0,0x555b63);box(g,.15,d.H*.8,d.W*.8,d.L/2,y+.1,0,0x33373d);return g;}},
   tubeheater:{n:'Radiant tube heater',g:'Heat',L:20,W:1.2,H:.7,hang:2,dyn:true,b:d=>{const g=new THREE.Group(),y=elev('tubeheater');box(g,d.L,.2,d.W,0,y+.5,0,0xb9bec4);box(g,d.L,.4,.4,0,y+.05,0,0x3d444d);box(g,1.4,1,1,-d.L/2+.7,y-.1,0,0xc8641e);return g;}},
-  stove:{n:'Wood stove',g:'Heat',L:2.5,W:2.2,H:3,dyn:true,b:d=>{const g=new THREE.Group();box(g,d.L,d.H-.5,d.W,0,.5,0,0x23262b);legs(g,d,.5,0x23262b,.2);cylY(g,.3,Math.max(2,P.wall+3-d.H),0,d.H,0,0x555b63);return g;}},
+  stove:{n:'Wood stove',g:'Heat',L:2.5,W:2.2,H:3,dyn:true,at:true,b:d=>{const g=new THREE.Group();box(g,d.L,d.H-.5,d.W,0,.5,0,0x23262b);legs(g,d,.5,0x23262b,.2);chimney(g,d,d.H);return g;}},
+  jacketstove:{n:'Wood stove with blower jacket',g:'Heat',L:2.9,W:2.3,H:8,dyn:true,at:true,resize:true,keys:['H'],labels:{H:'Warm air duct height'},lim:{H:[5,11]},b:d=>jacketStove(d)},
+  duct:{n:'Warm air duct',g:'Heat',L:14,W:.67,H:8,overhead:true,resize:true,keys:['L','H'],labels:{H:'Height off floor'},lim:{L:[2,40],H:[5,14]},b:d=>duct(d)},
+  shield:{n:'Heat shield',g:'Heat',L:4.5,W:.25,H:6,resize:true,keys:['L','H'],lim:{L:[2,10],H:[3,10]},b:d=>shield(d)},
   loft:{n:'Loft',g:'Loft',L:16,W:12,H:8,extra:3.5,resize:true,step:1,stepH:.5,labels:{H:'Floor height'},lim:{L:[6,48],W:[6,32],H:[6,14]},b:d=>{const g=new THREE.Group(),wood=0x9a7b4f;
     box(g,d.L,JOIST,d.W,0,d.H-JOIST,0,mat(0xb98a4e,{transparent:true,opacity:.78}));
     const n=Math.max(1,Math.ceil(d.L/10));for(let i=0;i<=n;i++){const x=-d.L/2+.25+i*(d.L-.5)/n;[-1,1].forEach(sd=>box(g,.5,d.H-JOIST,.5,x,0,sd*(d.W/2-.25),wood));}
@@ -722,7 +753,7 @@ const CAT={
 };
 const GROUPS=['Vehicles','Trailers & boats','Shop','Heat','Loft','Other'];
 const elev=t=>CAT[t].hang?Math.max(4,P.wall-CAT[t].hang):0;
-function dims(it){const c=CAT[it.t],d={L:it.L||c.L,W:it.W||c.W,H:it.H||c.H};if(it.t==='sidestairs')d.side=it.side===1?1:-1;if(c.derive)c.derive(d);return d;}
+function dims(it){const c=CAT[it.t],d={L:it.L||c.L,W:it.W||c.W,H:it.H||c.H};if(it.t==='sidestairs')d.side=it.side===1?1:-1;if(c.at){d.x=it.x;d.z=it.z;d.r=it.r;}if(c.derive)c.derive(d);return d;}
 function removeItemMesh(it){if(it.g){itemsG.remove(it.g);it.g.traverse(c=>{if(c.geometry)c.geometry.dispose();});it.g=null;}
   if(it.lab){labelsG.remove(it.lab);it.lab.material.map.dispose();it.lab.material.dispose();it.lab=null;}}
 function itemShown(it){return CAT[it.t].g==='Loft'?LAY.loft:LAY.items;}
@@ -734,7 +765,7 @@ function syncRoof(){if(view!=='above')view=LAY.roof?'outside':'inside';roof.visi
 function applyLayers(){tagsOn=LAY.tags;wallsG.visible=LAY.walls;items.forEach(applyItemLayer);labelsG.visible=LAY.tags&&view!=='outside'&&!walk.on;
   zoneLabels.forEach(z=>{z.me.visible=LAY.floor;});if(grid)grid.visible=LAY.grid;trussG.visible=LAY.trusses;syncRoof();
   if(sel&&((sel.kind==='item'&&findItem(sel.id)&&!itemShown(findItem(sel.id)))||(sel.kind!=='item'&&!LAY.walls)))select(null);redraw();}
-function buildItem(it){removeItemMesh(it);const g=CAT[it.t].b(dims(it));g.userData.pick={kind:'item',id:it.i};it.g=g;itemsG.add(g);
+function buildItem(it){removeItemMesh(it);const g=CAT[it.t].b(dims(it));g.userData.at=it.x+','+it.z+','+it.r;g.userData.pick={kind:'item',id:it.i};it.g=g;itemsG.add(g);
   const tx=textTexture([CAT[it.t].n],'#ffffff','rgba(28,42,58,.82)'),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx.t,depthWrite:false}));
   sp.scale.set(1.5*tx.asp,1.5,1);it.lab=sp;labelsG.add(sp);placeItem(it);applyItemLayer(it);}
 /* loft railing: left off any side that sits against a solid wall, and opened where stairs arrive */
@@ -784,15 +815,16 @@ function refreshLofts(){items.forEach(it=>{if(it.t==='loft'&&it.g)loftRails(it);
 function landingEnd(st){const end=st.g.getObjectByName('end');if(!end)return;emptyGroup(end);const d=dims(st),r=st.r*Math.PI/180,c=Math.cos(r),sn=Math.sin(r),
     W=lz=>[st.x+d.L/2*c-lz*sn,st.z+d.L/2*sn+lz*c];if(againstWall(W(-d.W/2),W(d.W/2)))return;const wood=0x9a7b4f,x=d.L/2-.1;
   box(end,.2,.2,d.W,x,d.H+3.4,0,wood);box(end,.12,.12,d.W,x,d.H+1.8,0,wood);box(end,.2,3.5,.2,x,d.H,-(d.side)*(d.W/2),wood);}
-function placeItem(it){const y=baseY(it);it.g.position.set(it.x,y,it.z);it.g.rotation.y=-it.r*Math.PI/180;it.lab.position.set(it.x,y+elev(it.t)+dims(it).H+(CAT[it.t].extra||0)+1.6,it.z);
+function placeItem(it){if(CAT[it.t].at&&it.g&&(it.g.userData.at||'')!==it.x+','+it.z+','+it.r){it.g.userData.at=it.x+','+it.z+','+it.r;buildItem(it);return;}const y=baseY(it);it.g.position.set(it.x,y,it.z);it.g.rotation.y=-it.r*Math.PI/180;it.lab.position.set(it.x,y+elev(it.t)+dims(it).H+(CAT[it.t].extra||0)+1.6,it.z);
   if(it.t==='loft'||isStair(it.t))refreshLofts(); if(it.t==='loft')items.forEach(q=>{if(q.up&&q.g&&q!==it)placeItem(q);});}
 function overheadDoors(){const a=[];for(const id in walls){const w=walls[id];if(w.state==='solid')w.ops.forEach(o=>{if(o.t==='ohd')a.push({w,o});});}return a;}
-const canSit=it=>!CAT[it.t].hang&&CAT[it.t].g!=='Loft';
+const canSit=it=>!CAT[it.t].hang&&!CAT[it.t].overhead&&CAT[it.t].g!=='Loft';
 function loftAt(it){for(const lf of items){if(lf===it||lf.t!=='loft')continue;const d=dims(lf),r=lf.r*Math.PI/180,dx=it.x-lf.x,dz=it.z-lf.z,
     lx=dx*Math.cos(r)+dz*Math.sin(r),lz=-dx*Math.sin(r)+dz*Math.cos(r);if(Math.abs(lx)<=d.L/2&&Math.abs(lz)<=d.W/2)return lf;}return null;}
 /* floor level an item stands on: the loft deck when it has been put up there and is still over a loft */
 function baseY(it){if(!it.up||!canSit(it))return 0;const lf=loftAt(it);return lf?dims(lf).H:0;}
-function headroomNote(it){const c=CAT[it.t]; if(c.hang)return null; const r=roofAt(it.x,it.z),H=dims(it).H; if(r==null)return null;
+function headroomNote(it){const c=CAT[it.t]; if(c.hang)return null;
+  if(c.overhead){const r=roofAt(it.x,it.z),d=dims(it);return r!=null&&d.H+d.W/2>r-.3?'This is higher than the roof here, which is '+ft(r)+'.':null;} const r=roofAt(it.x,it.z),H=dims(it).H; if(r==null)return null;
   if(it.t==='loft'){const top=r-H;return top<0?'The loft floor is above the roof here. The roof is '+ft(r)+' high.':top<6.5?'Only '+ft(top)+' of headroom on top of the loft. Raise the walls or lower the loft floor.':null;}
   if(c.g==='Loft')return H>r?'These climb higher than the roof here, which is '+ft(r)+'.':null;
   const lf=loftAt(it);
@@ -929,6 +961,8 @@ const TABS=[['things','Vehicles & equipment','Items'],['doors','Doors & walls','
 function endsText(w,o){const alongX=Math.abs(w.dx)>.5,a=alongX?'left':'back',b=alongX?'right':'front';
   return ft(o.w)+' wide × '+ft(o.eh)+' tall · '+ft(o.u-o.w/2)+' from the '+a+' corner, '+ft(w.L-o.u-o.w/2)+' from the '+b+' corner';}
 function itemText(it){const d=dims(it),c=CAT[it.t];if(it.t==='loft'){const r=roofAt(it.x,it.z);return ft(d.L)+' long × '+ft(d.W)+' wide · floor '+ft(d.H)+' up · '+ft(d.H-JOIST)+' clear underneath'+(r!=null&&r>d.H?' · '+ft(r-d.H)+' headroom on top':'')+(it.g?' · railing on '+it.g.userData.railSides+(it.g.userData.railSides===1?' side':' sides'):'');}
+  if(c.overhead)return ft(d.L)+' long · '+Math.round(d.W*12)+' in round · '+ft(d.H)+' off the floor';
+  if(it.t==='jacketstove')return 'Warm air goes through the wall at '+ft(d.H)+' · chimney '+ft(chimneyTop(it.x,it.z))+' tall · stand it 1 ft from the wall';
   return ft(d.L)+' long × '+ft(d.W)+' wide × '+ft(d.H)+' tall'+(c.hang?' · hangs '+ft(elev(it.t))+' off the floor':'')+(baseY(it)?' · on the loft':'');}
 function updateSelText(){const el=$('selDims');if(!el||!sel)return;
   if(sel.kind==='op'){const o=findOp(sel.wallId,sel.opId);if(o)el.textContent=endsText(walls[sel.wallId],o);}
@@ -1027,7 +1061,7 @@ function wallBlocks(x,z,y){for(const id in walls){const w=walls[id];if(w.state==
     if(perp>=BODY+T/2||u<-.3||u>w.L+.3)continue;
     if(y<1.3&&w.ops.some(o=>o.t!=='window'&&o.k<.5&&o.eh>=6&&u>o.u-o.w/2+.35&&u<o.u+o.w/2-.35))continue;
     return true;}return false;}
-function itemBlocks(x,z,y){return items.some(it=>{const c=CAT[it.t];if(it.t==='loft'||isStair(it.t)||c.hang)return false;
+function itemBlocks(x,z,y){return items.some(it=>{const c=CAT[it.t];if(it.t==='loft'||isStair(it.t)||c.hang||c.overhead)return false;
   if(it.up?y<1.3:y>1.3)return false;const d=dims(it),[lx,lz]=localXZ(it,x,z);return Math.abs(lx)<d.L/2+BODY*.7&&Math.abs(lz)<d.W/2+BODY*.7;});}
 function tryStep(nx,nz){nx=clamp(nx,-60,120);nz=clamp(nz,-60,110);const fy=floorAt(nx,nz,walk.y);if(fy==null||wallBlocks(nx,nz,fy)||itemBlocks(nx,nz,fy))return false;walk.x=nx;walk.z=nz;walk.y=fy;return true;}
 function walkPose(){const c=Math.cos(walk.p);return {P:new THREE.Vector3(walk.x,walk.y+EYE,walk.z),T:new THREE.Vector3(walk.x+Math.sin(walk.h)*c*10,walk.y+EYE+Math.sin(walk.p)*10,walk.z+Math.cos(walk.h)*c*10)};}
@@ -1594,6 +1628,6 @@ window.addEventListener('hashchange',async()=>{const o=await readIncoming();if(o
 if(/BARN[1-5]/i.test(location.search+location.hash)||/^[?#](b\b|b=|barn)/i.test(location.search+location.hash))readIncoming().then(o=>{if(o)offerIncoming(o);});
 else if(!saved&&!seenHelp)help();
 updateInstall(); maybeInstallBar(); applyLayers();
-window.__barn={walk,tryStep,snapStairs,startWalk,endWalk,getState,applyState,walls,cam,items:()=>items,blueprintSheets,captureViews,barnPageFile,encodeLink,encodeLinkAsync,decode,decodeAsync,compactState};
+window.__barn={walk,tryStep,snapStairs,chimneyTop,startWalk,endWalk,getState,applyState,walls,cam,items:()=>items,blueprintSheets,captureViews,barnPageFile,encodeLink,encodeLinkAsync,decode,decodeAsync,compactState};
 })();
 </script>
