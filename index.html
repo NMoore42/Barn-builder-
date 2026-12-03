@@ -409,10 +409,10 @@ const OPS={
    Change it here to update his barn; LINK2_BASE below must stay as it is. */
 const HOME_BARN={v:2,b:{wall:14,leanIn:12,siding:'#5f7890',door:'#8d9296'},
   w:{'n-main':['solid',['entry',2.5,3,6.67]],'s-main':['solid',['ohd',8.5,11,12],['ohd',23.5,11,12],['entry',16,3,6.67]],'shop-div':['solid',['slider',12.5,8,8,-1]],
-     'w-main':['solid',['entry',1.75,3,6.67]],'e-main':['solid',['entry',26,3,6.67]],'shop-w':['solid',['window',5.5,3,3],['window',12,3,3],['window',18.5,3,3]]},
+     'w-main':['solid',['entry',5,3,6.67]],'e-main':['solid',['entry',26,3,6.67]],'shop-w':['solid',['window',5.5,3,3],['window',12,3,3],['window',18.5,3,3]]},
   i:[['loft',39.75,12.25,90,{L:24,W:12,H:8}],['sidestairs',32,7,270,{H:8,side:1}],['fridge',42,2,90,{up:1}],
-     ['car',8,40,90],['stove',5,25.5,90],['pickup',52,33.5,90],['boat',52,12,90],
-     ['mule',36.75,6,90],['utv',42.5,7,90],['tractor',33,19,90],['golfcart',39.5,18.5,90]]};
+     ['car',5.5,40,90],['stove',12.6,33.6,90],['pickup',52,33.5,90],['boat',52,12,90],
+     ['mule',36.75,6,90],['utv',42.5,7,90],['tractor',39.75,31.5,90],['golfcart',39.5,18.5,90]]};
 function topFor(w){const L=w.L;switch(w.def.k){
   case 'gable':return [[0,eave()],[L/2,ridge()],[L,eave()]];
   case 'main':return [[0,eave()],[L,eave()]];
@@ -450,7 +450,7 @@ function emptyGroup(g){while(g.children.length){const c=g.children.pop();c.trave
 
 const groundMat=new THREE.MeshBasicMaterial({color:0xdbe2d9});
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),groundMat); ground.rotation.x=-Math.PI/2; ground.position.set(30,-0.22,24); scene.add(ground);
-let grid=null; const walk={on:false,x:0,z:0,y:0,h:0,p:-.06,hold:{},last:0,raf:0}; let look=null; const LAY={roof:false,walls:true,trusses:false,items:true,loft:true,tags:true,floor:true,grid:true};
+let grid=null; const walk={on:false,x:0,z:0,y:0,h:0,p:-.06,hold:{},last:0,raf:0}; let look=null; const LAY={roof:true,walls:true,trusses:true,items:true,loft:true,tags:true,floor:true,grid:true};
 function applyTheme(){const cs=getComputedStyle(document.documentElement), v=n=>cs.getPropertyValue(n).trim()||'#888';
   renderer.setClearColor(new THREE.Color(v('--sky'))); groundMat.color.set(v('--ground'));
   if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.dispose();}
@@ -1268,7 +1268,7 @@ $('mPaste').onclick=()=>{closeMenu();const token=++openToken;const ta=h('textare
     h('div',{class:'row'},(navigator.clipboard&&navigator.clipboard.readText)?h('button',{onclick:()=>{navigator.clipboard.readText().then(t=>{ta.value=t;open(t);},()=>{err.textContent='The clipboard could not be read. Tap in the box and choose Paste.';});}},'Paste and open'):null,
       h('button',{class:'primary',onclick:()=>open(ta.value)},'Open what I pasted'),h('button',{onclick:()=>{openToken++;closeDialog();}},'Cancel')));};
 $('mReset').onclick=()=>{closeMenu();dialog('Load your latest barn?',h('p',null,"This replaces what's on the screen with the barn Nick set up for you. If you changed something by mistake, this puts it back."),
-  h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{pushUndo();applyState(defaultState());save();closeDialog();toast('Your barn is loaded.');}},'Yes, load it'),h('button',{onclick:closeDialog},'Cancel')));};
+  h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{pushUndo();applyState(defaultState());save();LAY.roof=true;LAY.trusses=true;saveLayers();applyLayers();closeDialog();toast('Your barn is loaded.');}},'Yes, load it'),h('button',{onclick:closeDialog},'Cancel')));};
 function help(){closeMenu();dialog("Welcome to Tom's Barn Builder",
   h('p',{class:'dims'},'Software by Nick Moore'),
   h('p',null,'This is a model of the barn with the new lean-tos. Nothing you do here can break anything, and Undo takes back the last change.'),
@@ -1544,7 +1544,7 @@ if(!window.claude){$('bpPrint').hidden=false;$('bpPrint').onclick=()=>window.pri
 /* ================= start ================= */
 let saved=null;
 try{saved=JSON.parse(localStorage.getItem(KEY)||'null');const ly=JSON.parse(localStorage.getItem(KEY+'.layers')||'null');
-  if(ly&&typeof ly==='object'){for(const k in LAY){if(typeof ly[k]==='boolean')LAY[k]=ly[k];}if(typeof ly.roof!=='boolean'){LAY.roof=false;LAY.trusses=false;}} else if(localStorage.getItem(KEY+'.tags')==='0')LAY.tags=false;}catch(e){}
+  if(ly&&typeof ly==='object'){for(const k in LAY){if(typeof ly[k]==='boolean')LAY[k]=ly[k];}if(typeof ly.roof!=='boolean'){LAY.roof=true;LAY.trusses=true;}} else if(localStorage.getItem(KEY+'.tags')==='0')LAY.tags=false;}catch(e){}
 loadProjects();
 if(!projects.length){projects=[{id:'p1',name:"Tom's barn",t:Date.now()}];curId='p1';if(!readProject('p1'))writeProject('p1',saved&&saved.walls?saved:defaultState());saveProjects();}
 if(!curProject())curId=projects[0].id;
