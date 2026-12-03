@@ -29,12 +29,12 @@ await p.screenshot({path:path.join(OUT,name+'-1.png')});
 // items
 await T(p,'add each vehicle group',async()=>{let n0=await p.evaluate(()=>window.__barn.items().length);for(const g of ['Vehicles','Trailers & boats','Shop','Heat','Other']){await tapSel(p,'.tabs button:has-text("'+g+'")');await (await p.$$('.chip'))[0].click();await tapSel(p,'#dock .sel .row button:has-text("Done"), .phone-only.primary').catch(()=>{});await p.evaluate(()=>{});}
   const n1=await p.evaluate(()=>window.__barn.items().length);return n1===n0+5?true:'added '+(n1-n0);});
-await T(p,'select, rotate, copy, remove item',async()=>{await p.evaluate(()=>{});const pt=await proj(p,22.5,3,36);await p.mouse.click(pt[0],pt[1]);await p.waitForTimeout(150);
+await T(p,'select, rotate, copy, remove item',async()=>{await p.evaluate(()=>{});const pt=await proj(p,31.5,3,22);await p.mouse.click(pt[0],pt[1]);await p.waitForTimeout(150);
   const nm=await p.$eval('#dock .name',e=>e.textContent);const n0=await p.evaluate(()=>window.__barn.items().length);
   await tapSel(p,'#dock button:has-text("Quarter turn")');await tapSel(p,'#dock button:has-text("Copy")');const n1=await p.evaluate(()=>window.__barn.items().length);
   await tapSel(p,'#dock button:has-text("Remove")');const n2=await p.evaluate(()=>window.__barn.items().length);return n1===n0+1&&n2===n0?true:nm+' '+n0+'/'+n1+'/'+n2;});
-await T(p,'drag item moves it',async()=>{const s0=await p.evaluate(()=>{const i=window.__barn.items().find(i=>i.t==='tractor');return [i.x,i.z];});const pt=await proj(p,s0[0],2.5,s0[1]);
-  await p.mouse.move(pt[0],pt[1]);await p.mouse.down();await p.mouse.move(pt[0]+40,pt[1]-30,{steps:6});await p.mouse.up();const s1=await p.evaluate(()=>{const i=window.__barn.items().find(i=>i.t==='tractor');return [i.x,i.z];});return s1[0]!==s0[0]||s1[1]!==s0[1];});
+await T(p,'drag item moves it',async()=>{const s0=await p.evaluate(()=>{const i=window.__barn.items().find(i=>i.t==='boat');return [i.x,i.z];});const pt=await proj(p,s0[0],2.5,s0[1]);
+  await p.mouse.move(pt[0],pt[1]);await p.mouse.down();await p.mouse.move(pt[0]+40,pt[1]-30,{steps:6});await p.mouse.up();const s1=await p.evaluate(()=>{const i=window.__barn.items().find(i=>i.t==='boat');return [i.x,i.z];});return s1[0]!==s0[0]||s1[1]!==s0[1];});
 await T(p,'undo restores',async()=>{const a=await p.evaluate(()=>JSON.stringify(window.__barn.getState().items.map(i=>[i.t,i.x,i.z])));await tapSel(p,'#btnUndo');const c=await p.evaluate(()=>JSON.stringify(window.__barn.getState().items.map(i=>[i.t,i.x,i.z])));return a!==c;});
 // doors
 await T(p,'doors: tap wall, add window, resize, remove',async()=>{await tabs(p,1);await p.waitForTimeout(200);const pt=await proj(p,30,6,0);await p.mouse.click(pt[0],pt[1]);await p.waitForTimeout(200);

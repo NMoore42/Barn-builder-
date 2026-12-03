@@ -30,6 +30,8 @@ Run that after editing `app.html`, then commit both files.
 LIBS=/path/to/three-and-jspdf node tests/link-roundtrip.js
 ```
 
+`tests/home-barn.js` checks Tom's barn (what Refresh barn loads, kept in `HOME_BARN` in `app.html`), the stairs beside the loft and the 12 ft lean-tos.
+
 `tests/full-sweep.js` drives every feature at iPad size, phone size and in dark mode (111 checks). Run it the same way before publishing a change.
 
 `LIBS` is a folder holding `three.min.js` (r128), `OrbitControls.js` and `jspdf.umd.min.js` (2.5.1), since the test runs offline. Needs Playwright.

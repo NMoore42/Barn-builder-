@@ -12,14 +12,14 @@ const walkTo=(x,z,y,tx,tz)=>p.evaluate(([x,z,y,tx,tz])=>{const W=window.__barn,w
   for(let i=0;i<4000;i++){const dx=tx-w.x,dz=tz-w.z,l=Math.hypot(dx,dz);if(l<.1)break;const s=Math.min(.08,l);if(!W.tryStep(w.x+dx/l*s,w.z+dz/l*s))break;}
   return [+w.x.toFixed(1),+w.z.toFixed(1),+w.y.toFixed(1)];},[x,z,y,tx,tz]);
 let r;
-r=await walkTo(30,60,0,30,40);res(r[1]>=48,'front wall stops you where there is no door',JSON.stringify(r));
+r=await walkTo(15.5,60,0,15.5,40);res(r[1]>=48,'front wall stops you where there is no door',JSON.stringify(r));
 r=await walkTo(17.5,60,0,17.5,30);res(r[1]<=30.1,'first overhead door lets you in',JSON.stringify(r));
 r=await walkTo(22.5,60,0,22.5,30);res(r[1]<48&&r[1]>45,'the parked truck stops you just inside',JSON.stringify(r));
 r=await walkTo(40,60,0,40,30);res(r[1]<=30.1,'second overhead door lets you in',JSON.stringify(r));
 r=await walkTo(34,-10,0,34,10);res(r[1]<=0,'window in the back wall stops you',JSON.stringify(r));
 r=await walkTo(17,-10,0,17,10);res(r[1]>3,'back entry door lets you in',JSON.stringify(r));
 r=await walkTo(20,30,0,8,30);res(r[0]>13,'wall between barn and left lean-to stops you away from its door',JSON.stringify(r));
-r=await walkTo(17,45,0,8,45);res(r[0]<12,'entry door into the left lean-to lets you through',JSON.stringify(r));
+r=await walkTo(17,33.75,0,8,33.75);res(r[0]<12,'entry door into the left lean-to lets you through',JSON.stringify(r));
 r=await walkTo(7,60,0,7,40);res(r[1]<46,'open lean-to end lets you walk in between the posts',JSON.stringify(r));
 r=await walkTo(61,20,0,55,20);res(r[0]<59,'open lean-to side lets you in',JSON.stringify(r));
 // stairs: the stairs run from z=24.5 (bottom) up to z=12.5 (loft edge)

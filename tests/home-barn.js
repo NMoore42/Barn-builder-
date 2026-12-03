@@ -1,0 +1,44 @@
+// Tom's barn as the starting point: the 12 ft lean-tos, the loft with stairs beside it, and the Refresh barn button.
+const {chromium}=require('playwright');const path=require('path');const L=process.env.LIBS||path.join(__dirname,'libs');
+(async()=>{const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+let pass=0,fail=0;const res=(ok,n,x)=>{ok?pass++:fail++;console.log((ok?'PASS ':'FAIL ')+n+(x!==undefined?'  ('+x+')':''));};
+const p=await b.newPage({viewport:{width:1180,height:820}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+for(const [re,f] of [[/three\.min\.js/,'three.min.js'],[/OrbitControls\.js/,'OrbitControls.js'],[/jspdf\.umd\.min\.js/,'jspdf.umd.min.js']])await p.route(re,r=>r.fulfill({path:path.join(L,f),contentType:'text/javascript'}));
+await p.goto('file://'+path.join(__dirname,'..','index.html'));await p.waitForTimeout(1400);await p.click('#sheet button.primary');
+const ev=f=>p.evaluate(f);
+let r=await ev(()=>{const s=window.__barn.getState();return {n:s.items.length,b:s.b,loft:s.items.find(i=>i.t==='loft'),st:s.items.find(i=>i.t==='sidestairs')};});
+res(r.n===11&&r.b.wall===14&&r.b.siding==='#5f7890','opens on his barn',JSON.stringify([r.n,r.b.wall,r.b.siding]));
+res(r.loft.L===24&&r.loft.W===12&&r.loft.H===8,'loft is 12 x 24 with its floor at 8 ft (7 ft clear underneath)',JSON.stringify(r.loft));
+res(r.st&&r.st.side===1&&r.st.H===8,'stairs beside the loft, loft on their right',JSON.stringify(r.st));
+r=await ev(()=>{const w=window.__barn.walls;return ['shop-div','w-main','shop-w','lw-w','shop-s','le-e'].map(k=>[k,w[k].L,w[k].def.a]);});
+res(JSON.stringify(r.map(x=>x[1]))==='[32,16,32,16,12,48]'&&r[5][2][0]===58&&r[2][2][0]===2,'workshop 12 x 32, parking 12 x 16, right lean-to 12 wide',JSON.stringify(r));
+// snapping: drop the stairs out in the barn near the loft's left edge and they line up with it, landing beside the loft
+r=await ev(()=>{const B=window.__barn,st=B.items().find(i=>i.t==='sidestairs');st.x=31;st.z=20;st.r=272;const ok=B.snapStairs(st);return [ok,st.x,st.z,st.r,st.side];});
+res(r[0]&&r[1]===32&&Math.abs(r[2]-20)<.01&&r[3]===270&&r[4]===1,'stairs snap along the loft edge',JSON.stringify(r));
+r=await ev(()=>{const B=window.__barn,st=B.items().find(i=>i.t==='sidestairs');st.z=2;B.snapStairs(st);return [st.x,st.z];});
+res(r[0]===32&&r[1]>=6.99,'landing cannot run past the end of the loft',JSON.stringify(r));
+r=await ev(()=>{const B=window.__barn,st=B.items().find(i=>i.t==='sidestairs');st.r=90;st.z=12;B.snapStairs(st);return [st.x,st.r,st.side];});
+res(r[0]===32&&r[1]===90&&r[2]===-1,'turned around, they climb the other way with the loft still beside them',JSON.stringify(r));
+// walking: up the flight toward the back wall, onto the landing, then right onto the loft
+const walkTo=(x,z,y,tx,tz)=>p.evaluate(([x,z,y,tx,tz])=>{const W=window.__barn,w=W.walk;w.on=true;w.x=x;w.z=z;w.y=y;
+  for(let i=0;i<4000;i++){const dx=tx-w.x,dz=tz-w.z,l=Math.hypot(dx,dz);if(l<.1)break;const s=Math.min(.08,l);if(!W.tryStep(w.x+dx/l*s,w.z+dz/l*s))break;}
+  return [+w.x.toFixed(1),+w.z.toFixed(1),+w.y.toFixed(1)];},[x,z,y,tx,tz]);
+await ev(()=>{const B=window.__barn,s=B.getState();s.items=s.items.filter(i=>['loft','sidestairs'].includes(i.t));const st=s.items.find(i=>i.t==='sidestairs');st.x=32;st.z=7;st.r=270;st.side=1;B.applyState(s);});
+r=await walkTo(32,16,0,32,1.6);res(r[2]===8&&r[1]<3,'climb the stairs to the landing',JSON.stringify(r));
+r=await walkTo(r[0],r[1],r[2],38,r[1]);res(r[0]>37&&r[2]===8,'step off the landing onto the loft',JSON.stringify(r));
+r=await walkTo(32,9,4.3,38,9);res(r[0]<34.5,'the loft railing stops you partway up the flight',JSON.stringify(r));
+r=await walkTo(32,2,8,28,2);res(r[0]>30,'the landing guard stops you on the open side',JSON.stringify(r));
+// Refresh barn
+await ev(()=>{const B=window.__barn,s=B.getState();s.b.siding='#a8322a';s.items=[];B.applyState(s);});
+r=await p.$eval('#mReset',e=>e.innerText);res(/Refresh barn/.test(r)&&/latest from Nick/.test(r),'Refresh barn button with its note',JSON.stringify(r));
+await ev(()=>document.getElementById('mReset').click());
+r=await p.$eval('#modal',e=>e.innerText);res(/Load your latest barn/i.test(r)&&/Yes, load it/.test(r),'asks before replacing',JSON.stringify(r.slice(0,80)));
+await p.click('#modal button:has-text("Yes, load it")');
+r=await ev(()=>{const s=window.__barn.getState();return [s.items.length,s.b.siding];});res(r[0]===11&&r[1]==='#5f7890','loads his barn back',JSON.stringify(r));
+r=await p.$eval('#toast',e=>e.textContent);res(r==='Your barn is loaded.','says it is loaded',r);
+await p.click('#btnUndo');r=await ev(()=>window.__barn.getState().items.length);res(r===0,'Undo brings back what was there',r);
+// blueprint sizes
+r=(await ev(()=>window.__barn.blueprintSheets().join(''))).replace(/&#39;/g,"'").replace(/&quot;/g,'"');
+res(r.includes("56'-0\" overall")&&r.includes("32'-0\"")&&r.includes("16'-0\"")&&r.includes("12'-0\""),'blueprint shows 12 / 32 / 12 and 56 overall');
+res(r.includes("56'-0\" x 48'-0\""),'blueprint list has 56 x 48');
+console.log('errors',errs);console.log('TOTAL '+pass+' passed, '+fail+' failed');await b.close();})();
