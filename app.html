@@ -391,9 +391,9 @@ const HOME_BARN={v:2,b:{wall:14,leanIn:12,siding:'#5f7890',door:'#8d9296'},
   w:{'n-main':['solid',['entry',2.5,3,6.67]],'s-main':['solid',['ohd',8.5,11,12],['ohd',23.5,11,12],['entry',16,3,6.67]],'shop-div':['solid',['slider',12.5,8,8,-1]],
      'w-main':['solid',['entry',8,3,6.67]],'e-main':['solid',['entry',26,3,6.67]],'shop-w':['solid',['window',5.5,3,3],['window',12,3,3],['window',18.5,3,3]]},
   i:[['loft',39.75,12.25,90,{L:24,W:12,H:8}],['sidestairs',32,7,270,{H:8,side:1}],['fridge',42,2,90,{up:1}],
-     ['car',5.35,40,90],
+     ['car',6.1,40,90],
      ['jacketstove',11.6,34.7,90],['shield',11.35,32.38,0,{L:4.8,H:6}],['shield',13.63,35,90,{L:5.3,H:6}],
-     ['duct',11.6,24.75,270],['workbench',6.4,30.5,0],['pickup',52,33.5,90],['boat',52,12,90],
+     ['duct',11.6,24.75,270],['duct',13.8,20,0,{L:4.4}],['damper',12.6,20,0],['transfer',14,4,90],['workbench',6.4,30.5,0],['pickup',52,33.5,90],['boat',52,12,90],
      ['mule',36.75,6,90],['utv',42.5,7,90],['tractor',39.75,31.5,90],['golfcart',39.5,18.5,90]]};
 function topFor(w){const L=w.L;switch(w.def.k){
   case 'gable':return [[0,eave()],[L/2,ridge()],[L,eave()]];
@@ -498,7 +498,7 @@ WALL_DEFS.forEach(d=>{const dx=d.b[0]-d.a[0],dz=d.b[1]-d.a[1],L=Math.hypot(dx,dz
 function applyColors(){roofMat.color.set(P.roof);for(const id in walls){const m=walls[id].m;m.wall.color.set(P.siding);m.door.color.set(P.door);m.groove.color.set(P.door).multiplyScalar(.78);}redraw();}
 
 function defaultState(){return expandState(JSON.parse(JSON.stringify(HOME_BARN)));}
-function getState(){const s={v:1,b:Object.assign({},P),walls:{},items:items.map(it=>{const o={i:it.i,t:it.t,x:it.x,z:it.z,r:it.r};if(it.up)o.up=1;if(it.t==='sidestairs')o.side=it.side===1?1:-1;['L','W','H'].forEach(k=>{if(it[k]!=null)o[k]=it[k];});return o;})};
+function getState(){const s={v:1,b:Object.assign({},P),walls:{},items:items.map(it=>{const o={i:it.i,t:it.t,x:it.x,z:it.z,r:it.r};if(it.up)o.up=1;if(it.t==='sidestairs')o.side=it.side===1?1:-1;if(it.t==='damper'&&it.shut)o.shut=1;['L','W','H'].forEach(k=>{if(it[k]!=null)o[k]=it[k];});return o;})};
   for(const id in walls)s.walls[id]={s:walls[id].state,o:walls[id].ops.map(o=>({i:o.i,t:o.t,u:o.u,w:o.w,h:o.h,k:o.k,d:o.d||0}))};return s;}
 function applyState(s){
   if(drag){drag=null;controls.enabled=true;}
@@ -517,7 +517,7 @@ function applyState(s){
   (Array.isArray(s.items)?s.items:[]).forEach(it=>{if(!it||!has(CAT,it.t))return;
     const o={i:freshId(it.i),t:it.t,x:clamp(num(it.x,30),-30,90),z:clamp(num(it.z,24),-30,90),r:((num(it.r,0)%360)+360)%360};
     if(CAT[it.t].resize)['L','W','H'].forEach(k=>{if(it[k]!=null)o[k]=clamp(num(it[k],CAT[it.t][k]),.5,60);});
-    if(it.up)o.up=true; if(it.t==='sidestairs')o.side=it.side===1?1:-1; items.push(o); buildItem(o);});
+    if(it.up)o.up=true; if(it.t==='sidestairs')o.side=it.side===1?1:-1; if(it.t==='damper'&&it.shut)o.shut=1; items.push(o); buildItem(o);});
   items.forEach(q=>{if(q.up)placeItem(q);});
   refreshLofts(); sel=null; updateFade(); refreshSel(); renderDock(); redraw();}
 /* projects: each is one saved version of the barn, kept in this browser */
@@ -673,6 +673,13 @@ function jacketStove(d){const g=new THREE.Group(),body=3.25,jk=0x5a5f66,steel=0x
   box(g,.6,1,1.1,bx-.3,.4,0,0x3d444d);const ret=new THREE.Mesh(new THREE.CylinderGeometry(.33,.33,STUB-.6,16).rotateZ(Math.PI/2),mat(steel));ret.position.set(bx-.6-(STUB-.6)/2,.9,0);g.add(ret);
   box(g,.1,1.1,1.6,bx-STUB,.35,0,0xdfe2e5);for(let i=0;i<4;i++)box(g,.12,.06,1.5,bx-STUB-.02,.5+i*.25,0,0x8c8f93);
   chimney(g,d,body);return g;}
+/* a hand damper in a duct: the blade turns across the duct when shut; the handle on the outside shows which way it is set */
+function damper(d){const g=new THREE.Group(),steel=0xc9ced3,r=d.W/2,y=d.H,c=new THREE.Mesh(new THREE.CylinderGeometry(r+.05,r+.05,d.L,18).rotateZ(Math.PI/2),mat(steel,{transparent:true,opacity:.55}));c.position.set(0,y,0);g.add(c);
+  const bl=new THREE.Mesh(new THREE.CylinderGeometry(r-.02,r-.02,.04,18),mat(0x3d444d));bl.position.set(0,y,0);bl.rotation.z=d.shut?Math.PI/2:0;g.add(bl);
+  const hd=new THREE.Mesh(new THREE.BoxGeometry(.9,.1,.1),mat(d.shut?0xb3261e:0x2e7d32));hd.position.set(0,y+r+.12,0);hd.rotation.y=d.shut?Math.PI/2:0;g.add(hd);return g;}
+/* a grille through a wall at height d.H that lets air pass from one room to the next */
+function transfer(d){const g=new THREE.Group();box(g,d.L,1,d.W,0,d.H-.5,0,0x8c8f93);
+  [-1,1].forEach(sd=>{box(g,d.L+.2,1.2,.05,0,d.H-.6,sd*d.W/2,0xdfe2e5);for(let i=0;i<5;i++)box(g,d.L,.05,.07,0,d.H-.45+i*.2,sd*(d.W/2+.01),0x555b63);});return g;}
 function shield(d){const g=new THREE.Group();box(g,d.L,d.H-.1,.06,0,.1,d.W/2-.03,0xd4d8dc);
   for(let i=0;i<=Math.max(1,Math.round(d.L/2));i++)[.5,d.H-.6].forEach(y=>box(g,.12,.12,d.W-.06,-d.L/2+.2+i*(d.L-.4)/Math.max(1,Math.round(d.L/2)),y,-.03,0x8c8f93));return g;}
 function duct(d){const g=new THREE.Group(),steel=0xc9ced3,r=d.W/2,y=d.H;const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.L,18).rotateZ(Math.PI/2),mat(steel));m.position.set(0,y,0);g.add(m);
@@ -737,6 +744,8 @@ const CAT={
   stove:{n:'Wood stove',g:'Heat',L:2.5,W:2.2,H:3,dyn:true,at:true,b:d=>{const g=new THREE.Group();box(g,d.L,d.H-.5,d.W,0,.5,0,0x23262b);legs(g,d,.5,0x23262b,.2);chimney(g,d,d.H);return g;}},
   jacketstove:{n:'Wood stove with blower jacket',g:'Heat',L:2.9,W:2.3,H:8,dyn:true,at:true,resize:true,keys:['H'],labels:{H:'Warm air duct height'},lim:{H:[5,11]},b:d=>jacketStove(d)},
   duct:{n:'Warm air duct',g:'Heat',L:14,W:.67,H:8,overhead:true,resize:true,keys:['L','H'],labels:{H:'Height off floor'},lim:{L:[2,40],H:[5,14]},b:d=>duct(d)},
+  damper:{n:'Duct damper',g:'Heat',L:1,W:.67,H:8,overhead:true,resize:true,keys:['H'],labels:{H:'Height off floor'},lim:{H:[5,14]},b:d=>damper(d)},
+  transfer:{n:'Transfer grille',g:'Heat',L:2,W:.9,H:10.5,overhead:true,resize:true,keys:['L','H'],labels:{H:'Height off floor'},lim:{L:[1,4],H:[2,14]},b:d=>transfer(d)},
   shield:{n:'Heat shield',g:'Heat',L:4.5,W:.25,H:6,resize:true,keys:['L','H'],lim:{L:[2,10],H:[3,10]},b:d=>shield(d)},
   loft:{n:'Loft',g:'Loft',L:16,W:12,H:8,extra:3.5,resize:true,step:1,stepH:.5,labels:{H:'Floor height'},lim:{L:[6,48],W:[6,32],H:[6,14]},b:d=>{const g=new THREE.Group(),wood=0x9a7b4f;
     box(g,d.L,JOIST,d.W,0,d.H-JOIST,0,mat(0xb98a4e,{transparent:true,opacity:.78}));
@@ -753,7 +762,7 @@ const CAT={
 };
 const GROUPS=['Vehicles','Trailers & boats','Shop','Heat','Loft','Other'];
 const elev=t=>CAT[t].hang?Math.max(4,P.wall-CAT[t].hang):0;
-function dims(it){const c=CAT[it.t],d={L:it.L||c.L,W:it.W||c.W,H:it.H||c.H};if(it.t==='sidestairs')d.side=it.side===1?1:-1;if(c.at){d.x=it.x;d.z=it.z;d.r=it.r;}if(c.derive)c.derive(d);return d;}
+function dims(it){const c=CAT[it.t],d={L:it.L||c.L,W:it.W||c.W,H:it.H||c.H};if(it.t==='sidestairs')d.side=it.side===1?1:-1;if(it.t==='damper')d.shut=!!it.shut;if(c.at){d.x=it.x;d.z=it.z;d.r=it.r;}if(c.derive)c.derive(d);return d;}
 function removeItemMesh(it){if(it.g){itemsG.remove(it.g);it.g.traverse(c=>{if(c.geometry)c.geometry.dispose();});it.g=null;}
   if(it.lab){labelsG.remove(it.lab);it.lab.material.map.dispose();it.lab.material.dispose();it.lab=null;}}
 function itemShown(it){return CAT[it.t].g==='Loft'?LAY.loft:LAY.items;}
@@ -925,6 +934,7 @@ function addItem(t){const lk=CAT[t].g==='Loft'?'loft':'items';if(!LAY[lk]){LAY[l
       if(t==='sidestairs')it.r=((Math.atan2(E.e[1],E.e[0])*180/Math.PI)%360+360)%360;if(!snapStairs(it,to))placeItem(it);}}}
   select({kind:'item',id:it.i});commit();}
 function settleRiders(){items.forEach(q=>{if(q.up&&!loftAt(q)){q.up=false;}if(q.g&&q.up!==undefined)placeItem(q);});}
+function toggleShut(){const it=findItem(sel.id);if(!it)return;pushUndo();if(it.shut)delete it.shut;else it.shut=1;buildItem(it);refreshSel();renderDock();commit();}
 function toggleUp(){const it=findItem(sel.id);if(!it)return;pushUndo();it.up=!it.up;placeItem(it);refreshSel();renderDock();commit();}
 function rotateSel(by){const it=findItem(sel.id);if(!it)return;const att=it.t==='loft'?attachedStairs(it).concat(items.filter(q=>q.up&&canSit(q)&&loftAt(q)===it)):[];pushUndo();it.r=((it.r+by)%360+360)%360;
   const a=by*Math.PI/180,c=Math.cos(a),sn=Math.sin(a);att.forEach(st=>{if(st.t!=='stairs')st.r=((st.r+by)%360+360)%360;const dx=st.x-it.x,dz=st.z-it.z;st.x=it.x+dx*c-dz*sn;st.z=it.z+dx*sn+dz*c;});
@@ -961,6 +971,8 @@ const TABS=[['things','Vehicles & equipment','Items'],['doors','Doors & walls','
 function endsText(w,o){const alongX=Math.abs(w.dx)>.5,a=alongX?'left':'back',b=alongX?'right':'front';
   return ft(o.w)+' wide × '+ft(o.eh)+' tall · '+ft(o.u-o.w/2)+' from the '+a+' corner, '+ft(w.L-o.u-o.w/2)+' from the '+b+' corner';}
 function itemText(it){const d=dims(it),c=CAT[it.t];if(it.t==='loft'){const r=roofAt(it.x,it.z);return ft(d.L)+' long × '+ft(d.W)+' wide · floor '+ft(d.H)+' up · '+ft(d.H-JOIST)+' clear underneath'+(r!=null&&r>d.H?' · '+ft(r-d.H)+' headroom on top':'')+(it.g?' · railing on '+it.g.userData.railSides+(it.g.userData.railSides===1?' side':' sides'):'');}
+  if(it.t==='damper')return (it.shut?'Closed: no warm air goes this way':'Open: warm air goes this way')+' · '+ft(d.H)+' off the floor';
+  if(it.t==='transfer')return ft(d.L)+' wide grille through the wall · '+ft(d.H)+' off the floor · lets air flow back to the stove';
   if(c.overhead)return ft(d.L)+' long · '+Math.round(d.W*12)+' in round · '+ft(d.H)+' off the floor';
   if(it.t==='jacketstove')return 'Warm air goes through the wall at '+ft(d.H)+' · chimney '+ft(chimneyTop(it.x,it.z))+' tall · stand it 1 ft from the wall';
   return ft(d.L)+' long × '+ft(d.W)+' wide × '+ft(d.H)+' tall'+(c.hang?' · hangs '+ft(elev(it.t))+' off the floor':'')+(baseY(it)?' · on the loft':'');}
@@ -994,6 +1006,7 @@ function renderDock(){const scroll=dock.querySelector('.chips'),keep=scroll?scro
       dock.append(h('div',{class:'sel'},
         h('div',{class:'what'},h('div',{class:'name'},c.n),h('div',{class:'dims',id:'selDims'},itemText(it)),h('div',{class:'warn',id:'selWarn',hidden:!note},note||'')),
         h('div',{class:'row'},h('button',{onclick:()=>rotateSel(-15)},'Turn left'),h('button',{onclick:()=>rotateSel(15)},'Turn right'),h('button',{onclick:()=>rotateSel(90)},'Quarter turn'),
+          it.t==='damper'?h('button',{class:'primary',onclick:toggleShut},it.shut?'Open the damper':'Close the damper'):null,
           (canSit(it)&&loftAt(it))?h('button',{class:it.up?'':'primary',onclick:toggleUp},it.up?'Put on the floor':'Put on the loft'):null,
           h('button',{onclick:dupSel},'Copy'),h('button',{class:'danger',onclick:removeSel},'Remove'),h('button',{class:'phone-only primary',onclick:()=>select(null)},'Done'))));
       if(it.t==='stairs')dock.append(h('p',{class:'hint wide-only'},'Drag the stairs close to a loft and they clip on, turn to face it and match its height.'));

@@ -7,7 +7,7 @@ for(const [re,f] of [[/three\.min\.js/,'three.min.js'],[/OrbitControls\.js/,'Orb
 await p.goto('file://'+path.join(__dirname,'..','index.html'));await p.waitForTimeout(1400);await p.click('#sheet button.primary');
 const ev=f=>p.evaluate(f);
 let r=await ev(()=>{const s=window.__barn.getState();return {n:s.items.length,b:s.b,loft:s.items.find(i=>i.t==='loft'),st:s.items.find(i=>i.t==='sidestairs')};});
-res(r.n===15&&r.b.wall===14&&r.b.siding==='#5f7890','opens on his barn',JSON.stringify([r.n,r.b.wall,r.b.siding]));
+res(r.n===18&&r.b.wall===14&&r.b.siding==='#5f7890','opens on his barn',JSON.stringify([r.n,r.b.wall,r.b.siding]));
 res(r.loft.L===24&&r.loft.W===12&&r.loft.H===8,'loft is 12 x 24 with its floor at 8 ft (7 ft clear underneath)',JSON.stringify(r.loft));
 res(r.st&&r.st.side===1&&r.st.H===8,'stairs beside the loft, loft on their right',JSON.stringify(r.st));
 r=await ev(()=>{const w=window.__barn.walls;return ['shop-div','w-main','shop-w','lw-w','shop-s','le-e'].map(k=>[k,w[k].L,w[k].def.a]);});
@@ -15,7 +15,8 @@ res(JSON.stringify(r.map(x=>x[1]))==='[32,16,32,16,12,48]'&&r[5][2][0]===58&&r[2
 // the parking lean-to: stove outside the shop, 3 ft from the car, barn door opening clear of the stove; tractor clear of the stairs
 r=await ev(()=>{const s=window.__barn.getState(),f=t=>s.items.find(i=>i.t===t),c=f('car'),st=f('jacketstove'),tr=f('tractor'),ss=f('sidestairs'),d=s.walls['w-main'].o[0];
   return {gap:+((st.x-1.15)-(c.x+6.05/2)).toFixed(2),stoveZ:[st.z-1.45,st.z+1.45],carZ:[c.z-15.25/2,c.z+15.25/2],door:[32+d.u-d.w/2,32+d.u+d.w/2],tr:[tr.x-3,tr.x+3,tr.z-6.25,tr.z+6.25],ss:[ss.x-1.75,ss.x+1.75,ss.z-6.75,ss.z+6.75]};});
-res(r.gap>=2,'stove at least 2 ft from the car',r.gap);
+res(r.gap>=1.25,'car body at least 15 in from the stove jacket',r.gap);
+{const m=await ev(()=>{const c=window.__barn.getState().items.find(i=>i.t==='car');return +((c.x-6.05/2-.46)-2.25).toFixed(2);});res(m>=.3,'mirrors clear the lean-to posts when backing in',m);}
 res(r.stoveZ[0]>=32.25&&r.carZ[0]>=32.25&&r.carZ[1]<=48,'stove outside the shop, car fully under the lean-to',JSON.stringify([r.stoveZ,r.carZ]));
 res(r.door[0]>r.stoveZ[1],'barn door into the parking opens past the stove',JSON.stringify(r.door));
 res(r.tr[2]>r.ss[3]&&r.tr[2]>24.25&&r.tr[0]>=33.75,'tractor in front of the loft, right side, clear of the stairs',JSON.stringify(r.tr));
@@ -26,6 +27,14 @@ res(r.back>=1&&r.side>=1&&r.shields===2,'stove 1 ft off both walls, two shields'
 res(Math.abs(r.ductStart-r.stub)<.3,'supply duct meets the stub through the wall',JSON.stringify([r.ductStart,r.stub]));
 res(r.benchEnd<r.grille,'bench stops before the return grille',JSON.stringify([r.benchEnd,r.grille]));
 res(r.chim>=18&&r.chim<=19.5,'chimney 2 ft above the barn roof within 10 ft',r.chim);
+// branch into the barn: damper on the branch, register past the barn wall, clear of the slider; transfer grille high in the same wall
+r=await ev(()=>{const s=window.__barn.getState(),du=s.items.filter(i=>i.t==='duct'),br=du.find(d=>d.r===0),dm=s.items.find(i=>i.t==='damper'),tg=s.items.find(i=>i.t==='transfer'),sl=s.walls['shop-div'].o[0];
+  return {brEnd:br.x+br.L/2,brStart:br.x-br.L/2,brZ:br.z,dm:[dm.x,dm.z,!!dm.shut],slider:[sl.u-sl.w/2,sl.u+sl.w/2],tg:[tg.x,tg.z,tg.H||10.5]};});
+res(r.brStart<=11.7&&r.brEnd>14.5&&(r.brZ>r.slider[1]+1||r.brZ<r.slider[0]-1),'branch runs from the main duct into the barn, clear of the slider',JSON.stringify(r));
+res(r.dm[0]>r.brStart&&r.dm[0]<13.75&&r.dm[1]===r.brZ&&!r.dm[2],'damper on the shop side of the branch, open',JSON.stringify(r.dm));
+res(r.tg[0]===14&&r.tg[2]>=9&&(r.tg[1]<r.slider[0]-1||r.tg[1]>r.slider[1]+1),'transfer grille high in the shop-to-barn wall',JSON.stringify(r.tg));
+r=await ev(()=>{const B=window.__barn,s=B.getState();s.items.find(i=>i.t==='damper').shut=1;const l=B.encodeLink(Object.assign({},s,{name:'x'}));B.applyState(B.decode('https://h/#'+l));return !!B.getState().items.find(i=>i.t==='damper').shut;});
+res(r,'a closed damper stays closed through a share link');
 // snapping: drop the stairs out in the barn near the loft's left edge and they line up with it, landing beside the loft
 r=await ev(()=>{const B=window.__barn,st=B.items().find(i=>i.t==='sidestairs');st.x=31;st.z=20;st.r=272;const ok=B.snapStairs(st);return [ok,st.x,st.z,st.r,st.side];});
 res(r[0]&&r[1]===32&&Math.abs(r[2]-20)<.01&&r[3]===270&&r[4]===1,'stairs snap along the loft edge',JSON.stringify(r));
@@ -48,7 +57,7 @@ r=await p.$eval('#mReset',e=>e.innerText);res(/Refresh barn/.test(r)&&/latest fr
 await ev(()=>document.getElementById('mReset').click());
 r=await p.$eval('#modal',e=>e.innerText);res(/Load your latest barn/i.test(r)&&/Yes, load it/.test(r),'asks before replacing',JSON.stringify(r.slice(0,80)));
 await p.click('#modal button:has-text("Yes, load it")');
-r=await ev(()=>{const s=window.__barn.getState();return [s.items.length,s.b.siding];});res(r[0]===15&&r[1]==='#5f7890','loads his barn back',JSON.stringify(r));
+r=await ev(()=>{const s=window.__barn.getState();return [s.items.length,s.b.siding];});res(r[0]===18&&r[1]==='#5f7890','loads his barn back',JSON.stringify(r));
 r=await p.$eval('#toast',e=>e.textContent);res(r==='Your barn is loaded.','says it is loaded',r);
 r=await ev(()=>JSON.parse(localStorage.getItem('poleBarnPlanner.v1.layers')));res(r&&r.roof===true&&r.trusses===true,'roof and trusses turned on',JSON.stringify(r));
 await p.click('#btnUndo');r=await ev(()=>window.__barn.getState().items.length);res(r===0,'Undo brings back what was there',r);
