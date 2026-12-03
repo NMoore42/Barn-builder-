@@ -32,6 +32,7 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--marker);outl
 button[aria-pressed="true"]{background:var(--marker-soft);border-color:var(--marker)}
 button.primary{background:var(--marker);color:var(--marker-ink);border-color:var(--marker)}
 button.danger{color:var(--danger)}
+.mtwo{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left}.mtwo .msub{font-size:13px;font-weight:400;color:var(--pencil)}
 button:disabled{opacity:.45;cursor:default}
 
 .bar{position:absolute;top:0;left:0;right:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;
@@ -260,8 +261,8 @@ button:disabled{opacity:.45;cursor:default}
     <div class="mpage" id="menuSettings" hidden>
       <button id="mBack" class="mback">‹ Back</button>
       <div class="mhead">Settings</div>
-      <button id="mRefresh">Refresh</button>
-      <button id="mReset" class="danger">Start over</button>
+      <button id="mReset" class="mtwo"><span>Refresh barn</span><span class="msub">Load the latest from Nick</span></button>
+      <button id="mRefresh">Update app</button>
       <div class="about" id="mVersion"></div>
     </div>
   </div>
@@ -342,7 +343,9 @@ if(!window.THREE||!THREE.OrbitControls){
   $('dock').append(h('p',{class:'hint'},'The 3D drawing tools did not load. Check the internet connection and reload this page.'));return;}
 
 /* ================= the building (feet; x runs left to right, z runs back to front, seen from the front doors) ================= */
-const T=0.5, W_ALL=60, D_ALL=48;
+/* the barn sits between x 14 and 46 (unchanged since the first sketch, so old links still line up); the lean-tos are LW wide on each side */
+const LW=12, XL=14-LW, XA=14, XB=46, XR=46+LW, SHOP_D=32;
+const T=0.5, W_ALL=XR-XL, D_ALL=48;
 const DEF_P={wall:10,pitch:4,lean:7,leanIn:9.5,siding:'#a8322a',roof:'#b4b9bd',door:'#f4f3ee'}, P=Object.assign({},DEF_P);
 const eave=()=>P.wall, ridge=()=>P.wall+16*P.pitch/12, leanHi=()=>Math.min(P.leanIn,P.wall), leanLo=()=>Math.min(P.lean,leanHi()-.5);
 const COLORS={
@@ -351,28 +354,28 @@ const COLORS={
   door:[['White','#f4f3ee'],['Almond','#e6dcc4'],['Sandstone','#c8b595'],['Brown','#5f4331'],['Gray','#8d9296'],['Charcoal','#3e4348'],['Barn red','#8f2a23'],['Forest green','#34503c']]};
 const colorName=k=>(COLORS[k].find(c=>c[1]===P[k])||['Custom'])[0];
 const ZONES=[
-  {n:'Workshop',x:0,z:0,w:14,dp:24,c:0xc9c6bd,ink:'#3a4250'},
+  {n:'Workshop',x:XL,z:0,w:LW,dp:SHOP_D,c:0xc9c6bd,ink:'#3a4250'},
   {n:'Barn',x:14,z:0,w:32,dp:24,c:0xc9c6bd,ink:'#3a4250'},
   {n:'Existing barn pad',x:14,z:24,w:32,dp:24,c:0xb4b3ad,ink:'#3a4250'},
-  {n:'Left lean-to',x:0,z:24,w:14,dp:24,c:0xc3cde2,ink:'#1f4fd1'},
-  {n:'Right lean-to',x:46,z:0,w:14,dp:48,c:0xc3cde2,ink:'#1f4fd1'}
+  {n:'Parking',x:XL,z:SHOP_D,w:LW,dp:D_ALL-SHOP_D,c:0xc3cde2,ink:'#1f4fd1'},
+  {n:'Right lean-to',x:XB,z:0,w:LW,dp:48,c:0xc3cde2,ink:'#1f4fd1'}
 ];
 /* k = shape of the wall top: gable, main (flat at wall height), up / down (sloped lean-to end), lean (flat at lean-to low edge) */
 const WALL_DEFS=[
   {id:'n-main',n:'Barn back wall',a:[14,0],b:[46,0],k:'gable',s:'solid',o:[{t:'entry',u:3,w:3,h:6.67,k:0}]},
   {id:'s-main',n:'Barn front wall',a:[14,48],b:[46,48],k:'gable',s:'solid',o:[{t:'ohd',u:8.5,w:12,h:8,k:0},{t:'ohd',u:23.5,w:12,h:8,k:0}]},
-  {id:'shop-div',n:'Wall between workshop and barn',a:[14,0],b:[14,24],k:'main',s:'solid',o:[{t:'slider',u:11,w:10,h:8,k:0}]},
-  {id:'w-main',n:'Wall between barn and left lean-to',a:[14,24],b:[14,48],k:'main',s:'solid',o:[{t:'entry',u:21,w:3,h:6.67,k:0}]},
+  {id:'shop-div',n:'Wall between workshop and barn',a:[14,0],b:[14,SHOP_D],k:'main',s:'solid',o:[{t:'slider',u:11,w:10,h:8,k:0}]},
+  {id:'w-main',n:'Wall between barn and left lean-to',a:[14,SHOP_D],b:[14,48],k:'main',s:'solid',o:[{t:'entry',u:21,w:3,h:6.67,k:0}]},
   {id:'e-main',n:'Wall between barn and right lean-to',a:[46,0],b:[46,48],k:'main',s:'solid',o:[]},
   {id:'mid',n:'Old barn back wall line',a:[14,24],b:[46,24],k:'main',s:'none',o:[],inn:[30,12]},
-  {id:'shop-n',n:'Workshop back wall',a:[0,0],b:[14,0],k:'up',s:'solid',o:[]},
-  {id:'shop-w',n:'Workshop left wall',a:[0,0],b:[0,24],k:'lean',s:'solid',o:[]},
-  {id:'shop-s',n:'Wall between workshop and left lean-to',a:[0,24],b:[14,24],k:'up',s:'solid',o:[],inn:[7,12]},
-  {id:'lw-w',n:'Left lean-to, outer side',a:[0,24],b:[0,48],k:'lean',s:'open',o:[]},
-  {id:'lw-s',n:'Left lean-to, front end',a:[0,48],b:[14,48],k:'up',s:'open',o:[]},
-  {id:'le-n',n:'Right lean-to, back end',a:[46,0],b:[60,0],k:'down',s:'open',o:[]},
-  {id:'le-e',n:'Right lean-to, outer side',a:[60,0],b:[60,48],k:'lean',s:'open',o:[]},
-  {id:'le-s',n:'Right lean-to, front end',a:[46,48],b:[60,48],k:'down',s:'open',o:[]}
+  {id:'shop-n',n:'Workshop back wall',a:[XL,0],b:[14,0],k:'up',s:'solid',o:[]},
+  {id:'shop-w',n:'Workshop left wall',a:[XL,0],b:[XL,SHOP_D],k:'lean',s:'solid',o:[]},
+  {id:'shop-s',n:'Wall between workshop and left lean-to',a:[XL,SHOP_D],b:[14,SHOP_D],k:'up',s:'solid',o:[],inn:[XL+LW/2,12]},
+  {id:'lw-w',n:'Left lean-to, outer side',a:[XL,SHOP_D],b:[XL,48],k:'lean',s:'open',o:[]},
+  {id:'lw-s',n:'Left lean-to, front end',a:[XL,48],b:[14,48],k:'up',s:'open',o:[]},
+  {id:'le-n',n:'Right lean-to, back end',a:[46,0],b:[XR,0],k:'down',s:'open',o:[]},
+  {id:'le-e',n:'Right lean-to, outer side',a:[XR,0],b:[XR,48],k:'lean',s:'open',o:[]},
+  {id:'le-s',n:'Right lean-to, front end',a:[46,48],b:[XR,48],k:'down',s:'open',o:[]}
 ];
 const WALL_STATES=[['solid','Solid wall'],['open','Open with posts'],['none','No wall']];
 const OPS={
@@ -382,10 +385,14 @@ const OPS={
   slider:{n:'Sliding barn door',w:10,h:8,k:0,stepW:1,minW:4,maxW:20,stepH:1,minH:6,maxH:14},
   window:{n:'Window',w:3,h:3,k:3.5,stepW:1,minW:2,maxW:10}
 };
-const EXAMPLE_ITEMS=[
-  {t:'pickup',x:22.5,z:36,r:90},{t:'tractor',x:37.5,z:37,r:90},{t:'boat',x:53,z:34,r:90},
-  {t:'workbench',x:7,z:1.75,r:0},{t:'shelving',x:1.5,z:12,r:90},{t:'person',x:30,z:44,r:0}
-];
+/* Tom's barn, as Nick last set it up: what Refresh barn loads and what a new project starts from. Same short form as links (see expandState).
+   Change it here to update his barn; LINK2_BASE below must stay as it is. */
+const HOME_BARN={v:2,b:{wall:14,leanIn:12,siding:'#5f7890',door:'#8d9296'},
+  w:{'n-main':['solid',['entry',2.5,3,6.67]],'s-main':['solid',['ohd',8.5,11,12],['ohd',23.5,11,12],['entry',16,3,6.67]],'shop-div':['solid',['slider',12.5,8,8,-1]],
+     'w-main':['solid',['entry',1.75,3,6.67]],'e-main':['solid',['entry',26,3,6.67]],'shop-w':['solid',['window',5.5,3,3],['window',12,3,3],['window',18.5,3,3]]},
+  i:[['loft',39.75,12.25,90,{L:24,W:12,H:8}],['sidestairs',32,7,270,{H:8,side:1}],['fridge',42,2,90,{up:1}],
+     ['car',8,40,90],['stove',5,25.5,90],['pickup',52,33.5,90],['boat',52,12,90],
+     ['mule',36.75,6,90],['utv',42.5,7,90],['tractor',33,19,90],['golfcart',39.5,18.5,90]]};
 function topFor(w){const L=w.L;switch(w.def.k){
   case 'gable':return [[0,eave()],[L/2,ridge()],[L,eave()]];
   case 'main':return [[0,eave()],[L,eave()]];
@@ -394,8 +401,8 @@ function topFor(w){const L=w.L;switch(w.def.k){
   default:return [[0,leanLo()],[L,leanLo()]];}}
 function hAt(w,u){const t=topFor(w);for(let i=1;i<t.length;i++){if(u<=t[i][0]||i===t.length-1){const a=t[i-1],b=t[i];return a[1]+(b[1]-a[1])*clamp((u-a[0])/(b[0]-a[0]),0,1);}}return t[0][1];}
 /* headroom under the roof at a floor point, or null outside the building */
-function roofAt(x,z){if(z<0||z>D_ALL||x<0||x>W_ALL)return null;
-  if(x<14)return leanLo()+(leanHi()-leanLo())*x/14; if(x>46)return leanLo()+(leanHi()-leanLo())*(W_ALL-x)/14; return eave();}
+function roofAt(x,z){if(z<0||z>D_ALL||x<XL||x>XR)return null;
+  if(x<XA)return leanLo()+(leanHi()-leanLo())*(x-XL)/LW; if(x>XB)return leanLo()+(leanHi()-leanLo())*(XR-x)/LW; return eave();}
 
 /* ================= three.js scene ================= */
 const canvas=$('scene'), app=$('app'), dock=$('dock');
@@ -454,19 +461,19 @@ const roof=new THREE.Group(); roof.visible=false; scene.add(roof);
 const roofMat=new THREE.MeshLambertMaterial({color:0xb4b9bd,side:THREE.DoubleSide});
 function buildRoof(){emptyGroup(roof);
   function quad(p){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p.flat(),3));geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();roof.add(new THREE.Mesh(geo,roofMat));}
-  const z0=-1,z1=D_ALL+1,o=.12,E=eave()+o,R=ridge()+o,H=leanHi()+o,Lo=leanLo()-(leanHi()-leanLo())/14+o;
+  const z0=-1,z1=D_ALL+1,o=.12,E=eave()+o,R=ridge()+o,H=leanHi()+o,Lo=leanLo()-(leanHi()-leanLo())/LW+o;
   quad([[14,E,z0],[30,R,z0],[30,R,z1],[14,E,z1]]); quad([[46,E,z0],[30,R,z0],[30,R,z1],[46,E,z1]]);
-  quad([[14,H,z0],[-1,Lo,z0],[-1,Lo,z1],[14,H,z1]]); quad([[46,H,z0],[61,Lo,z0],[61,Lo,z1],[46,H,z1]]);buildTrusses();}
+  quad([[14,H,z0],[XL-1,Lo,z0],[XL-1,Lo,z1],[14,H,z1]]); quad([[46,H,z0],[XR+1,Lo,z0],[XR+1,Lo,z1],[46,H,z1]]);buildTrusses();}
 /* roof trusses every 4 ft over the barn (bottom chord at wall height, W webs) and sloped rafters over the lean-tos */
 const trussG=new THREE.Group(),trussMat=new THREE.MeshLambertMaterial({color:0xb08a58});scene.add(trussG);
 function member(x1,y1,x2,y2,z,w,dp){const l=Math.hypot(x2-x1,y2-y1),m=new THREE.Mesh(new THREE.BoxGeometry(l,w||.45,dp||.15),trussMat);
   m.position.set((x1+x2)/2,(y1+y2)/2,z);m.rotation.z=Math.atan2(y2-y1,x2-x1);trussG.add(m);}
-function buildTrusses(){emptyGroup(trussG);const E=eave()-.25,R=ridge()-.3,H=leanHi()-.25,Lo=leanLo()-(leanHi()-leanLo())/14-.25,x0=14,x1=46,xm=30,
+function buildTrusses(){emptyGroup(trussG);const E=eave()-.25,R=ridge()-.3,H=leanHi()-.25,Lo=leanLo()-(leanHi()-leanLo())/LW-.25,x0=14,x1=46,xm=30,
     b1=x0+(x1-x0)/3,b2=x0+2*(x1-x0)/3,ty=t=>E+(R-E)*t;
   for(let z=.25;z<=D_ALL;z+=4){const zz=Math.min(z,D_ALL-.25);
     member(x0,E,x1,E,zz);member(x0,E,xm,R,zz);member(xm,R,x1,E,zz);
     member(b1,E,x0+(xm-x0)/2,ty(.5),zz,.3);member(b1,E,xm,R,zz,.3);member(b2,E,xm,R,zz,.3);member(b2,E,xm+(x1-xm)/2,ty(.5),zz,.3);
-    member(x0,H,-1,Lo,zz,.5);member(x1,H,61,Lo,zz,.5);}
+    member(x0,H,XL-1,Lo,zz,.5);member(x1,H,XR+1,Lo,zz,.5);}
   trussG.visible=LAY.trusses;}
 const sidingTex=(()=>{const c=document.createElement('canvas');c.width=8;c.height=64;const x=c.getContext('2d');
   for(let i=0;i<2;i++){const g=x.createLinearGradient(0,i*32,0,i*32+32);g.addColorStop(0,'#8c8c8c');g.addColorStop(.14,'#efefef');g.addColorStop(1,'#ffffff');x.fillStyle=g;x.fillRect(0,i*32,8,32);}
@@ -488,9 +495,8 @@ WALL_DEFS.forEach(d=>{const dx=d.b[0]-d.a[0],dz=d.b[1]-d.a[1],L=Math.hypot(dx,dz
   for(const k in w.m)if(k!=='none')w.m[k].clippingPlanes=[slicePlane];});
 function applyColors(){roofMat.color.set(P.roof);for(const id in walls){const m=walls[id].m;m.wall.color.set(P.siding);m.door.color.set(P.door);m.groove.color.set(P.door).multiplyScalar(.78);}redraw();}
 
-function defaultState(){const s={v:1,b:Object.assign({},DEF_P),walls:{},items:EXAMPLE_ITEMS.map(i=>Object.assign({i:nid()},i))};
-  WALL_DEFS.forEach(d=>s.walls[d.id]={s:d.s,o:d.o.map(o=>Object.assign({i:nid()},o))});return s;}
-function getState(){const s={v:1,b:Object.assign({},P),walls:{},items:items.map(it=>{const o={i:it.i,t:it.t,x:it.x,z:it.z,r:it.r};if(it.up)o.up=1;['L','W','H'].forEach(k=>{if(it[k]!=null)o[k]=it[k];});return o;})};
+function defaultState(){return expandState(JSON.parse(JSON.stringify(HOME_BARN)));}
+function getState(){const s={v:1,b:Object.assign({},P),walls:{},items:items.map(it=>{const o={i:it.i,t:it.t,x:it.x,z:it.z,r:it.r};if(it.up)o.up=1;if(it.t==='sidestairs')o.side=it.side===1?1:-1;['L','W','H'].forEach(k=>{if(it[k]!=null)o[k]=it[k];});return o;})};
   for(const id in walls)s.walls[id]={s:walls[id].state,o:walls[id].ops.map(o=>({i:o.i,t:o.t,u:o.u,w:o.w,h:o.h,k:o.k,d:o.d||0}))};return s;}
 function applyState(s){
   if(drag){drag=null;controls.enabled=true;}
@@ -509,7 +515,7 @@ function applyState(s){
   (Array.isArray(s.items)?s.items:[]).forEach(it=>{if(!it||!has(CAT,it.t))return;
     const o={i:freshId(it.i),t:it.t,x:clamp(num(it.x,30),-30,90),z:clamp(num(it.z,24),-30,90),r:((num(it.r,0)%360)+360)%360};
     if(CAT[it.t].resize)['L','W','H'].forEach(k=>{if(it[k]!=null)o[k]=clamp(num(it[k],CAT[it.t][k]),.5,60);});
-    if(it.up)o.up=true; items.push(o); buildItem(o);});
+    if(it.up)o.up=true; if(it.t==='sidestairs')o.side=it.side===1?1:-1; items.push(o); buildItem(o);});
   items.forEach(q=>{if(q.up)placeItem(q);});
   refreshLofts(); sel=null; updateFade(); refreshSel(); renderDock(); redraw();}
 /* projects: each is one saved version of the barn, kept in this browser */
@@ -645,6 +651,26 @@ function boxTrailer(d,col,bodyBase){const g=new THREE.Group();trailerBase(g,d,bo
 function plain(d,col){const g=new THREE.Group();box(g,d.L,d.H,d.W,0,0,0,col);return g;}
 function legs(g,d,hh,col,t){[-1,1].forEach(a=>[-1,1].forEach(b=>box(g,t,hh,t,a*(d.L/2-t/2),0,b*(d.W/2-t/2),col)));}
 const JOIST=.9, HIDDEN=new THREE.MeshBasicMaterial({visible:false});
+/* stairs that run along a loft edge and finish on a 3 ft landing (36 in, the usual code minimum) that opens sideways onto the loft.
+   They climb toward local +x; d.side says which local z side the loft is on. Steps stay under 7.75 in high and over 10 in deep. */
+const LANDING=3;
+function sideStairs(d){const g=new THREE.Group(),wood=0x9a7b4f,tread=0xb98a4e,n=Math.max(3,Math.round(d.H*12/7.5)),rise=d.H/n,run=d.run/(n-1),x0=-d.L/2,xl=d.L/2-LANDING,out=-(d.side||-1);
+  for(let i=0;i<n-1;i++)box(g,run+.05,.15,d.W,x0+run*(i+.5),rise*(i+1)-.15,0,tread);
+  box(g,LANDING,JOIST*.5,d.W,d.L/2-LANDING/2,d.H-JOIST*.5,0,mat(tread));
+  [[xl+.25,1],[d.L/2-.25,1],[xl+.25,-1],[d.L/2-.25,-1]].forEach(([x,sd])=>box(g,.45,d.H-JOIST*.5,.45,x,0,sd*(d.W/2-.22),wood));
+  const sl=Math.hypot(d.run,d.H),ang=Math.atan2(d.H,d.run);
+  [-1,1].forEach(sd=>{const st=new THREE.Mesh(new THREE.BoxGeometry(sl,.9,.15),mat(wood));st.position.set(x0+d.run/2,d.H/2-.3,sd*(d.W/2));st.rotation.z=ang;g.add(st);});
+  const rail=new THREE.Mesh(new THREE.BoxGeometry(sl,.15,.15),mat(wood));rail.position.set(x0+d.run/2,d.H/2+3,out*(d.W/2));rail.rotation.z=ang;g.add(rail);
+  for(let i=1;i<=3;i++){const f=i/3*.95;box(g,.15,3,.15,x0+d.run*f,d.H*f,out*(d.W/2),wood);}
+  box(g,LANDING,.2,.2,d.L/2-LANDING/2,d.H+3.4,out*(d.W/2+.05),wood);box(g,LANDING,.12,.12,d.L/2-LANDING/2,d.H+1.8,out*(d.W/2+.05),wood);
+  [xl,d.L/2-.1].forEach(x=>box(g,.2,3.5,.2,x,d.H,out*(d.W/2),wood));
+  const grab=new THREE.Mesh(new THREE.BoxGeometry(d.L,1.4,d.W),HIDDEN);grab.position.set(0,d.H/2-.2,0);grab.rotation.z=Math.atan2(d.H,d.L);g.add(grab);
+  const end=new THREE.Group();end.name='end';g.add(end);return g;}
+const isStair=t=>t==='stairs'||t==='sidestairs';
+/* where a flight arrives at a loft: the top step for plain stairs, the inner side of the landing for stairs beside the loft */
+function stairTop(st){const d=dims(st),r=st.r*Math.PI/180,c=Math.cos(r),sn=Math.sin(r),W=(lx,lz)=>[st.x+lx*c-lz*sn,st.z+lx*sn+lz*c];
+  if(st.t==='sidestairs'){const p=W(d.L/2-LANDING/2,(d.side||-1)*d.W/2);return {x:p[0],z:p[1],w:LANDING};}
+  const p=W(d.L/2,0);return {x:p[0],z:p[1],w:d.W};}
 /* hang = how far below the main wall top the item hangs; dyn = shape depends on the wall height */
 const CAT={
   car:{n:'Chevy Equinox',g:'Vehicles',L:15.25,W:6.05,H:5.45,b:d=>auto(d,0x22252a,{glassCol:0x4b5d70,r:1.15,clear:.15,belt:.59,lamp:.36,body:[[0,.16],[0,.5],[.02,.6],[.8,.58],[.97,.47],[1,.42],[1,.16]],glass:[[.03,.6],[.1,.93],[.6,.93],[.8,.58]],roof:[.095,.605],pillars:[.33,.52],axles:[.17,.8]})},
@@ -689,12 +715,14 @@ const CAT={
     for(let i=0;i<n;i++)box(g,run+.05,.15,d.W,-d.L/2+run*(i+.5),rise*(i+1)-.15,0,0xb98a4e);
     [-1,1].forEach(sd=>{const st=new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(d.L,d.H),.9,.15),mat(0x9a7b4f));st.position.set(0,d.H/2-.3,sd*(d.W/2));st.rotation.z=Math.atan2(d.H,d.L);g.add(st);});
     const grab=new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(d.L,d.H),1.4,d.W),HIDDEN);grab.position.set(0,d.H/2-.2,0);grab.rotation.z=Math.atan2(d.H,d.L);g.add(grab);return g;}},
+  sidestairs:{n:'Stairs beside the loft',g:'Loft',L:12.5,W:3.5,H:8,resize:true,keys:['W','H'],labels:{H:'Climbs'},lim:{W:[3,6],H:[6,14]},
+    derive:d=>{d.run=Math.round(d.H*4/3*2)/2;d.L=d.run+LANDING;},b:d=>sideStairs(d)},
   custom:{n:'Custom box',g:'Other',L:6,W:4,H:4,resize:true,b:d=>plain(d,0xb98a4e)},
   person:{n:'Person, 6 ft',g:'Other',L:1.6,W:1.6,H:6,b:d=>{const g=new THREE.Group();cylY(g,.7,4.9,0,0,0,0x1f4fd1);const s=new THREE.Mesh(new THREE.SphereGeometry(.55,14,10),mat(0xe0b890));s.position.set(0,5.45,0);g.add(s);return g;}}
 };
 const GROUPS=['Vehicles','Trailers & boats','Shop','Heat','Loft','Other'];
 const elev=t=>CAT[t].hang?Math.max(4,P.wall-CAT[t].hang):0;
-function dims(it){const c=CAT[it.t],d={L:it.L||c.L,W:it.W||c.W,H:it.H||c.H};if(c.derive)c.derive(d);return d;}
+function dims(it){const c=CAT[it.t],d={L:it.L||c.L,W:it.W||c.W,H:it.H||c.H};if(it.t==='sidestairs')d.side=it.side===1?1:-1;if(c.derive)c.derive(d);return d;}
 function removeItemMesh(it){if(it.g){itemsG.remove(it.g);it.g.traverse(c=>{if(c.geometry)c.geometry.dispose();});it.g=null;}
   if(it.lab){labelsG.remove(it.lab);it.lab.material.map.dispose();it.lab.material.dispose();it.lab=null;}}
 function itemShown(it){return CAT[it.t].g==='Loft'?LAY.loft:LAY.items;}
@@ -717,7 +745,7 @@ function loftRails(it){const g=it.g,d=dims(it),r=it.r*Math.PI/180,c=Math.cos(r),
   if(g.userData.rails){g.remove(g.userData.rails);emptyGroup(g.userData.rails);}
   const rg=new THREE.Group();g.userData.rails=rg;g.add(rg);let sides=0;
   const edges=[{len:d.L,x:true,at:t=>[-d.L/2+t,d.W/2],off:[0,-.1]},{len:d.L,x:true,at:t=>[-d.L/2+t,-d.W/2],off:[0,.1]},{len:d.W,x:false,at:t=>[d.L/2,-d.W/2+t],off:[-.1,0]},{len:d.W,x:false,at:t=>[-d.L/2,-d.W/2+t],off:[.1,0]}];
-  const tops=items.filter(q=>q.t==='stairs').map(q=>{const ds=dims(q),rs=q.r*Math.PI/180;return {x:q.x+ds.L/2*Math.cos(rs),z:q.z+ds.L/2*Math.sin(rs),w:ds.W};});
+  const tops=items.filter(q=>isStair(q.t)).map(stairTop);
   edges.forEach(e=>{const A=toWorld(e.at(0)),B=toWorld(e.at(e.len)); if(againstWall(A,B))return; sides++;
     const ex=(B[0]-A[0])/e.len,ez=(B[1]-A[1])/e.len,gaps=[],segs=[];
     tops.forEach(tp=>{const t=(tp.x-A[0])*ex+(tp.z-A[1])*ez,dist=Math.abs((tp.x-A[0])*ez-(tp.z-A[1])*ex);if(dist<=1.5&&t>-1&&t<e.len+1)gaps.push([t-tp.w/2-.15,t+tp.w/2+.15]);});
@@ -729,7 +757,7 @@ function loftRails(it){const g=it.g,d=dims(it),r=it.r*Math.PI/180,c=Math.cos(r),
 /* stairs clip onto the nearest open loft edge: they turn to face it, land on it and take the loft's height */
 function loftEdges(lf){const d=dims(lf),r=lf.r*Math.PI/180,c=Math.cos(r),sn=Math.sin(r),P=(x,z)=>[lf.x+x*c-z*sn,lf.z+x*sn+z*c],N=(x,z)=>[x*c-z*sn,x*sn+z*c],l=d.L/2,w=d.W/2;
   return [[P(-l,w),P(l,w),N(0,1)],[P(-l,-w),P(l,-w),N(0,-1)],[P(l,-w),P(l,w),N(1,0)],[P(-l,-w),P(-l,w),N(-1,0)]].map(([A,B,n])=>{const len=Math.hypot(B[0]-A[0],B[1]-A[1]);return {A,B,n,len,e:[(B[0]-A[0])/len,(B[1]-A[1])/len]};});}
-function snapStairs(st,only){let best=null;const d0=dims(st);
+function snapStairs(st,only){if(st.t==='sidestairs')return snapSide(st,only);let best=null;const d0=dims(st);
   items.forEach(lf=>{if(lf.t!=='loft'||(only&&lf!==only))return;loftEdges(lf).forEach(E=>{if(againstWall(E.A,E.B))return;
     const dx=st.x-E.A[0],dz=st.z-E.A[1],dn=dx*E.n[0]+dz*E.n[1],t=dx*E.e[0]+dz*E.e[1];
     if(dn<-1.5||dn>d0.L/2+3||t<-1||t>E.len+1)return;const sc=Math.abs(dn-d0.L/2);if(!best||sc<best.sc)best={sc,lf,E,t};});});
@@ -737,11 +765,27 @@ function snapStairs(st,only){let best=null;const d0=dims(st);
   const d=dims(st),t=clamp(best.t,Math.min(d.W/2,E.len/2),Math.max(E.len-d.W/2,E.len/2));
   st.x=E.A[0]+E.e[0]*t+E.n[0]*d.L/2;st.z=E.A[1]+E.e[1]*t+E.n[1]*d.L/2;st.r=((Math.round(Math.atan2(-E.n[1],-E.n[0])*180/Math.PI*100)/100)%360+360)%360;
   if(st.g){if(changed)buildItem(st);else placeItem(st);}return true;}
-function attachedStairs(lf){const edges=loftEdges(lf);return items.filter(st=>{if(st.t!=='stairs')return false;const d=dims(st),r=st.r*Math.PI/180,tx=st.x+d.L/2*Math.cos(r),tz=st.z+d.L/2*Math.sin(r);
+/* stairs beside the loft lie along its nearest open edge, keep climbing the way they faced, and stop with the landing still beside the loft */
+function snapSide(st,only){let best=null;const d0=dims(st),r0=st.r*Math.PI/180,ax=[Math.cos(r0),Math.sin(r0)];
+  items.forEach(lf=>{if(lf.t!=='loft'||(only&&lf!==only))return;loftEdges(lf).forEach(E=>{if(againstWall(E.A,E.B))return;
+    const dx=st.x-E.A[0],dz=st.z-E.A[1],dn=dx*E.n[0]+dz*E.n[1],t=dx*E.e[0]+dz*E.e[1];
+    if(dn<-1.5||dn>d0.W/2+4||t<-d0.L/2||t>E.len+d0.L/2)return;const sc=Math.abs(dn-d0.W/2)+Math.abs(ax[0]*E.n[0]+ax[1]*E.n[1])*.5;if(!best||sc<best.sc)best={sc,lf,E,t};});});
+  if(!best)return false;const E=best.E,H=clamp(dims(best.lf).H,6,14),changed=dims(st).H!==H;st.H=H;
+  const dir=(ax[0]*E.e[0]+ax[1]*E.e[1])>=0?1:-1,d=dims(st),half=d.L/2-LANDING/2;
+  let tl=clamp(best.t+dir*half,Math.min(LANDING/2,E.len/2),Math.max(E.len-LANDING/2,E.len/2));const t=tl-dir*half;
+  st.x=E.A[0]+E.e[0]*t+E.n[0]*d.W/2;st.z=E.A[1]+E.e[1]*t+E.n[1]*d.W/2;
+  st.r=((Math.round(Math.atan2(dir*E.e[1],dir*E.e[0])*180/Math.PI*100)/100)%360+360)%360;
+  const r=st.r*Math.PI/180,side=(-Math.sin(r)*-E.n[0]+Math.cos(r)*-E.n[1])>0?1:-1,flip=side!==(st.side===1?1:-1);st.side=side;
+  if(st.g){if(changed||flip)buildItem(st);else placeItem(st);}return true;}
+function attachedStairs(lf){const edges=loftEdges(lf);return items.filter(st=>{if(!isStair(st.t))return false;const tp=stairTop(st),tx=tp.x,tz=tp.z;
   return edges.some(E=>{const dx=tx-E.A[0],dz=tz-E.A[1],t=dx*E.e[0]+dz*E.e[1];return Math.abs(dx*E.n[0]+dz*E.n[1])<.6&&t>-.5&&t<E.len+.5;});});}
-function refreshLofts(){items.forEach(it=>{if(it.t==='loft'&&it.g)loftRails(it);});}
+function refreshLofts(){items.forEach(it=>{if(it.t==='loft'&&it.g)loftRails(it);if(it.t==='sidestairs'&&it.g)landingEnd(it);});}
+/* the far end of the landing gets a guard unless it is against a solid wall */
+function landingEnd(st){const end=st.g.getObjectByName('end');if(!end)return;emptyGroup(end);const d=dims(st),r=st.r*Math.PI/180,c=Math.cos(r),sn=Math.sin(r),
+    W=lz=>[st.x+d.L/2*c-lz*sn,st.z+d.L/2*sn+lz*c];if(againstWall(W(-d.W/2),W(d.W/2)))return;const wood=0x9a7b4f,x=d.L/2-.1;
+  box(end,.2,.2,d.W,x,d.H+3.4,0,wood);box(end,.12,.12,d.W,x,d.H+1.8,0,wood);box(end,.2,3.5,.2,x,d.H,-(d.side)*(d.W/2),wood);}
 function placeItem(it){const y=baseY(it);it.g.position.set(it.x,y,it.z);it.g.rotation.y=-it.r*Math.PI/180;it.lab.position.set(it.x,y+elev(it.t)+dims(it).H+(CAT[it.t].extra||0)+1.6,it.z);
-  if(it.t==='loft'||it.t==='stairs')refreshLofts(); if(it.t==='loft')items.forEach(q=>{if(q.up&&q.g&&q!==it)placeItem(q);});}
+  if(it.t==='loft'||isStair(it.t))refreshLofts(); if(it.t==='loft')items.forEach(q=>{if(q.up&&q.g&&q!==it)placeItem(q);});}
 function overheadDoors(){const a=[];for(const id in walls){const w=walls[id];if(w.state==='solid')w.ops.forEach(o=>{if(o.t==='ohd')a.push({w,o});});}return a;}
 const canSit=it=>!CAT[it.t].hang&&CAT[it.t].g!=='Loft';
 function loftAt(it){for(const lf of items){if(lf===it||lf.t!=='loft')continue;const d=dims(lf),r=lf.r*Math.PI/180,dx=it.x-lf.x,dz=it.z-lf.z,
@@ -787,8 +831,8 @@ function select(s){sel=s;refreshSel();renderDock();}
 let drag=null, down=null; const active=new Set();
 function endDrag(){drag=null;controls.enabled=true;}
 function cancelDrag(){if(!drag)return; if(drag.moved){dropUndo();
-    if(drag.kind==='item'){drag.it.x=drag.sx;drag.it.z=drag.sz;drag.riders.forEach(k=>{k.q.x=drag.sx+k.dx;k.q.z=drag.sz+k.dz;if(k.q.t==='stairs')placeItem(k.q);});
-      if(drag.it.t==='stairs'){drag.it.r=drag.sr;if(drag.sH==null)delete drag.it.H;else drag.it.H=drag.sH;buildItem(drag.it);}else placeItem(drag.it);} else{drag.o.u=drag.su;fitOp(drag.w,drag.o);buildWall(drag.w);}
+    if(drag.kind==='item'){drag.it.x=drag.sx;drag.it.z=drag.sz;drag.riders.forEach(k=>{k.q.x=drag.sx+k.dx;k.q.z=drag.sz+k.dz;if(isStair(k.q.t))placeItem(k.q);});
+      if(isStair(drag.it.t)){drag.it.r=drag.sr;if(drag.sH==null)delete drag.it.H;else drag.it.H=drag.sH;if(drag.sside==null)delete drag.it.side;else drag.it.side=drag.sside;buildItem(drag.it);}else placeItem(drag.it);} else{drag.o.u=drag.su;fitOp(drag.w,drag.o);buildWall(drag.w);}
     refreshSel();updateSelText();}
   endDrag();down=null;redraw();}
 canvas.addEventListener('pointerdown',e=>{closeMenu();
@@ -800,7 +844,7 @@ canvas.addEventListener('pointerdown',e=>{closeMenu();
   const hit=measure.on?null:pick(e);
   if(mode==='arrange'&&hit&&hit.kind==='item'){const it=findItem(hit.id),pl=new THREE.Plane(UP,-hit.pt.y),p=planePoint(e,pl); if(!it||!p)return;
     if(!sel||sel.id!==it.i)select({kind:'item',id:it.i});
-    drag={kind:'item',it,pl,riders:it.t==='loft'?items.filter(q=>q.up&&canSit(q)&&loftAt(q)===it).concat(attachedStairs(it)).map(q=>({q,dx:q.x-it.x,dz:q.z-it.z})):[],sr:it.r,sH:it.H,ox:it.x-p.x,oz:it.z-p.z,sx:it.x,sz:it.z,snap:JSON.stringify(getState()),moved:false,pid:e.pointerId};}
+    drag={kind:'item',it,pl,riders:it.t==='loft'?items.filter(q=>q.up&&canSit(q)&&loftAt(q)===it).concat(attachedStairs(it)).map(q=>({q,dx:q.x-it.x,dz:q.z-it.z})):[],sr:it.r,sH:it.H,sside:it.side,ox:it.x-p.x,oz:it.z-p.z,sx:it.x,sz:it.z,snap:JSON.stringify(getState()),moved:false,pid:e.pointerId};}
   else if(mode==='build'&&hit&&hit.kind==='op'){const w=walls[hit.wallId],o=findOp(hit.wallId,hit.opId),u=wallU(w,e); if(!o||u==null)return;
     if(!sel||sel.opId!==o.i)select({kind:'op',wallId:hit.wallId,opId:o.i});
     drag={kind:'op',w,o,off:o.u-u,su:o.u,snap:JSON.stringify(getState()),moved:false,pid:e.pointerId};}
@@ -810,8 +854,8 @@ canvas.addEventListener('pointermove',e=>{if(walk.on&&look&&e.pointerId===look.i
   if(!drag.moved&&down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<8)return;
   if(drag.kind==='item'){const p=planePoint(e,drag.pl);if(!p)return;const x=clamp(snap(p.x+drag.ox),-30,90),z=clamp(snap(p.z+drag.oz),-30,90);
     if(x===drag.it.x&&z===drag.it.z)return; if(!drag.moved){drag.moved=true;pushUndo(drag.snap);}
-    drag.it.x=x;drag.it.z=z;drag.riders.forEach(k=>{k.q.x=x+k.dx;k.q.z=z+k.dz;if(k.q.t==='stairs')placeItem(k.q);});
-    if(drag.it.t==='stairs'){if(!snapStairs(drag.it))placeItem(drag.it);refreshSel();}else{placeItem(drag.it);if(selBox)selBox.update();}}
+    drag.it.x=x;drag.it.z=z;drag.riders.forEach(k=>{k.q.x=x+k.dx;k.q.z=z+k.dz;if(isStair(k.q.t))placeItem(k.q);});
+    if(isStair(drag.it.t)){if(!snapStairs(drag.it))placeItem(drag.it);refreshSel();}else{placeItem(drag.it);if(selBox)selBox.update();}}
   else{const u=wallU(drag.w,e);if(u==null)return;const o=drag.o,before=o.u;o.u=snap(u+drag.off);fitOp(drag.w,o);
     if(overlaps(drag.w,o)||o.u===before){o.u=before;fitOp(drag.w,o);return;}
     if(!drag.moved){drag.moved=true;pushUndo(drag.snap);} buildWall(drag.w);refreshSel();}
@@ -844,20 +888,21 @@ function addItem(t){const lk=CAT[t].g==='Loft'?'loft':'items';if(!LAY[lk]){LAY[l
   if(lf&&lf.t==='loft'&&canSit(it)){it.x=lf.x;it.z=lf.z;it.r=lf.r;it.up=true;}
   else for(let n=0;n<20&&items.some(o=>o.x===it.x&&o.z===it.z);n++){it.x+=2;it.z+=2;}
   items.push(it);buildItem(it);
-  if(t==='stairs'){const to=(lf&&lf.t==='loft')?lf:items.find(q=>q.t==='loft');
-    if(to){const E=loftEdges(to).filter(k=>!againstWall(k.A,k.B)).sort((x,y)=>y.len-x.len)[0];if(E){it.x=E.A[0]+E.e[0]*E.len/2+E.n[0]*6;it.z=E.A[1]+E.e[1]*E.len/2+E.n[1]*6;if(!snapStairs(it,to))placeItem(it);}}}
+  if(isStair(t)){const to=(lf&&lf.t==='loft')?lf:items.find(q=>q.t==='loft');
+    if(to){const E=loftEdges(to).filter(k=>!againstWall(k.A,k.B)).sort((x,y)=>y.len-x.len)[0];if(E){const off=t==='stairs'?6:2;it.x=E.A[0]+E.e[0]*E.len/2+E.n[0]*off;it.z=E.A[1]+E.e[1]*E.len/2+E.n[1]*off;
+      if(t==='sidestairs')it.r=((Math.atan2(E.e[1],E.e[0])*180/Math.PI)%360+360)%360;if(!snapStairs(it,to))placeItem(it);}}}
   select({kind:'item',id:it.i});commit();}
 function settleRiders(){items.forEach(q=>{if(q.up&&!loftAt(q)){q.up=false;}if(q.g&&q.up!==undefined)placeItem(q);});}
 function toggleUp(){const it=findItem(sel.id);if(!it)return;pushUndo();it.up=!it.up;placeItem(it);refreshSel();renderDock();commit();}
 function rotateSel(by){const it=findItem(sel.id);if(!it)return;const att=it.t==='loft'?attachedStairs(it).concat(items.filter(q=>q.up&&canSit(q)&&loftAt(q)===it)):[];pushUndo();it.r=((it.r+by)%360+360)%360;
   const a=by*Math.PI/180,c=Math.cos(a),sn=Math.sin(a);att.forEach(st=>{if(st.t!=='stairs')st.r=((st.r+by)%360+360)%360;const dx=st.x-it.x,dz=st.z-it.z;st.x=it.x+dx*c-dz*sn;st.z=it.z+dx*sn+dz*c;});
-  placeItem(it);att.forEach(st=>{if(st.t!=='stairs'||!snapStairs(st,it))placeItem(st);});settleRiders();refreshSel();commit();}
+  placeItem(it);att.forEach(st=>{if(!isStair(st.t)||!snapStairs(st,it))placeItem(st);});if(it.t==='sidestairs')snapStairs(it);settleRiders();refreshSel();commit();}
 function dupSel(){const it=findItem(sel.id);if(!it)return;pushUndo();const c=Object.assign({},it,{i:nid(),x:it.x+3,z:it.z+3,g:null,lab:null});items.push(c);buildItem(c);select({kind:'item',id:c.i});commit();}
 function removeSel(){if(!sel)return;if(drag)endDrag();pushUndo();
   if(sel.kind==='item'){const it=findItem(sel.id);if(it){removeItemMesh(it);items=items.filter(x=>x!==it);}}
   else if(sel.kind==='op'){const w=walls[sel.wallId];w.ops=w.ops.filter(o=>o.i!==sel.opId);buildWall(w);}
   refreshLofts();settleRiders();select(null);commit();}
-function resizeItem(k,by){const it=findItem(sel.id);if(!it)return;const lim=(CAT[it.t].lim||{})[k]||[.5,60],v=clamp(dims(it)[k]+by,lim[0],lim[1]);if(v===dims(it)[k])return;const att=it.t==='loft'?attachedStairs(it):[];pushUndo();it[k]=v;buildItem(it);att.forEach(st=>snapStairs(st,it));settleRiders();refreshSel();renderDock();commit();}
+function resizeItem(k,by){const it=findItem(sel.id);if(!it)return;const lim=(CAT[it.t].lim||{})[k]||[.5,60],v=clamp(dims(it)[k]+by,lim[0],lim[1]);if(v===dims(it)[k])return;const att=it.t==='loft'?attachedStairs(it):[];pushUndo();it[k]=v;buildItem(it);att.forEach(st=>snapStairs(st,it));if(it.t==='sidestairs')snapStairs(it);settleRiders();refreshSel();renderDock();commit();}
 function addOp(t){const w=walls[sel.wallId],d=OPS[t],o={i:nid(),t,u:0,w:d.w,h:d.h,k:d.k},want=snap(tapU==null?w.L/2:tapU);
   let ok=false; for(let n=0;n<=w.L*2&&!ok;n++){for(const sgn of [1,-1]){const u=want+sgn*n*.5;o.u=u;o.w=d.w;o.h=d.h;fitOp(w,o);if(Math.abs(o.u-u)<.01&&!overlaps(w,o)){ok=true;break;}}}
   if(!ok){toast('There is no room left on this wall for that.');return;}
@@ -905,8 +950,8 @@ function renderDock(){const scroll=dock.querySelector('.chips'),keep=scroll?scro
       (()=>{const d=overheadDoors();return field('Overhead door height',d.length?'How tall the big doors are, for getting vehicles in. Sets all '+d.length+' at once.':'There are no overhead doors yet. Add one in Doors & walls.',
         d.length?bigstep(ft(Math.max(...d.map(x=>x.o.eh))),()=>setDoorHeight(-1),()=>setDoorHeight(1)):h('span',null,''));})(),
       field('Lean-to inside height','Where the lean-to roof meets the barn wall',bigstep(ft(leanHi()),()=>setParam('leanIn',-.5,6,P.wall),()=>setParam('leanIn',.5,6,P.wall))),
-      field('Lean-to outside height','Height at the low outer edge. The lean-to roof slopes '+(Math.round((leanHi()-leanLo())/14*120)/10)+' in 12.',bigstep(ft(leanLo()),()=>setParam('lean',-.5,5,leanHi()-.5),()=>setParam('lean',.5,5,leanHi()-.5))),
-      h('p',{class:'hint wide-only'},'The floor plan is from the sketch: 60 ft wide and 48 ft deep. Doors shrink to fit if a wall gets shorter.'));return;}
+      field('Lean-to outside height','Height at the low outer edge. The lean-to roof slopes '+(Math.round((leanHi()-leanLo())/LW*120)/10)+' in 12.',bigstep(ft(leanLo()),()=>setParam('lean',-.5,5,leanHi()-.5),()=>setParam('lean',.5,5,leanHi()-.5))),
+      h('p',{class:'hint wide-only'},'The floor plan is from the sketch: '+W_ALL+' ft wide and '+D_ALL+' ft deep. Doors shrink to fit if a wall gets shorter.'));return;}
   if(tab==='colors'){[['siding','Siding'],['roof','Roof'],['door','Doors and trim']].forEach(([k,l])=>dock.append(field(l,colorName(k),
       h('div',{class:'swatches'},COLORS[k].map(c=>h('button',{class:'swatch',style:'background:'+c[1],'aria-label':l+' '+c[0],title:c[0],'aria-pressed':String(c[1]===P[k]),onclick:()=>setColor(k,c[1])}))))));return;}
   if(tab==='things'){
@@ -918,6 +963,7 @@ function renderDock(){const scroll=dock.querySelector('.chips'),keep=scroll?scro
           (canSit(it)&&loftAt(it))?h('button',{class:it.up?'':'primary',onclick:toggleUp},it.up?'Put on the floor':'Put on the loft'):null,
           h('button',{onclick:dupSel},'Copy'),h('button',{class:'danger',onclick:removeSel},'Remove'),h('button',{class:'phone-only primary',onclick:()=>select(null)},'Done'))));
       if(it.t==='stairs')dock.append(h('p',{class:'hint wide-only'},'Drag the stairs close to a loft and they clip on, turn to face it and match its height.'));
+      if(it.t==='sidestairs')dock.append(h('p',{class:'hint wide-only'},'Drag these alongside a loft and they line up with its edge, with a 3 ft landing at the top that opens onto the loft. Turn them around to climb the other way.'));
       if(it.t==='loft')dock.append(h('p',{class:'hint wide-only'},'To put something on the loft, add it while the loft is selected. Or drag an item over the loft and tap Put on the loft.'));
       if(c.resize){const lab=Object.assign({L:'Long',W:'Wide',H:'Tall'},c.labels||{}),stp=k=>(k==='H'&&c.stepH)||c.step||.5;
         dock.append(h('div',{class:'row'},(c.keys||['L','W','H']).map(k=>stepper(lab[k],ft(d[k]),()=>resizeItem(k,-stp(k)),()=>resizeItem(k,stp(k))))));}
@@ -969,7 +1015,9 @@ function snapTo(k){if(k==='top'){if(walk.on)endWalk();eyeLevel=false;setViewMode
 const BODY=.55, EYE=5.5, WALK_SPEED=8.75, TURN_SPEED=1.5;
 function localXZ(it,x,z){const r=it.r*Math.PI/180,dx=x-it.x,dz=z-it.z;return [dx*Math.cos(r)+dz*Math.sin(r),-dx*Math.sin(r)+dz*Math.cos(r)];}
 function floorAt(x,z,y){
-  for(const st of items){if(st.t!=='stairs')continue;const d=dims(st),[lx,lz]=localXZ(st,x,z);
+  for(const st of items){if(st.t==='sidestairs'){const d=dims(st),[lx,lz]=localXZ(st,x,z),onL=lx>=d.L/2-LANDING,zin=d.side*lz;
+      if(lx>=-d.L/2&&lx<=d.L/2&&zin>=-d.W/2&&zin<=d.W/2+(onL?.7:0)){const sh=clamp(d.H*(lx+d.L/2)/d.run,0,d.H);if(Math.abs(sh-y)<=1.3)return sh;if(y<.5&&sh>=EYE+1)continue;return null;}continue;}
+    if(st.t!=='stairs')continue;const d=dims(st),[lx,lz]=localXZ(st,x,z);
     if(Math.abs(lz)<=d.W/2&&lx>=-d.L/2&&lx<=d.L/2+.7){const sh=clamp(d.H*(lx+d.L/2)/d.L,0,d.H);if(Math.abs(sh-y)<=1.3)return sh;if(y<.5&&sh>=EYE+1)continue;return null;}}
   for(const lf of items){if(lf.t!=='loft')continue;const d=dims(lf),[lx,lz]=localXZ(lf,x,z);
     if(Math.abs(lx)<=d.L/2-.3&&Math.abs(lz)<=d.W/2-.3&&y>=d.H-1.3)return d.H;}
@@ -979,7 +1027,7 @@ function wallBlocks(x,z,y){for(const id in walls){const w=walls[id];if(w.state==
     if(perp>=BODY+T/2||u<-.3||u>w.L+.3)continue;
     if(y<1.3&&w.ops.some(o=>o.t!=='window'&&o.k<.5&&o.eh>=6&&u>o.u-o.w/2+.35&&u<o.u+o.w/2-.35))continue;
     return true;}return false;}
-function itemBlocks(x,z,y){return items.some(it=>{const c=CAT[it.t];if(it.t==='loft'||it.t==='stairs'||c.hang)return false;
+function itemBlocks(x,z,y){return items.some(it=>{const c=CAT[it.t];if(it.t==='loft'||isStair(it.t)||c.hang)return false;
   if(it.up?y<1.3:y>1.3)return false;const d=dims(it),[lx,lz]=localXZ(it,x,z);return Math.abs(lx)<d.L/2+BODY*.7&&Math.abs(lz)<d.W/2+BODY*.7;});}
 function tryStep(nx,nz){nx=clamp(nx,-60,120);nz=clamp(nz,-60,110);const fy=floorAt(nx,nz,walk.y);if(fy==null||wallBlocks(nx,nz,fy)||itemBlocks(nx,nz,fy))return false;walk.x=nx;walk.z=nz;walk.y=fy;return true;}
 function walkPose(){const c=Math.cos(walk.p);return {P:new THREE.Vector3(walk.x,walk.y+EYE,walk.z),T:new THREE.Vector3(walk.x+Math.sin(walk.h)*c*10,walk.y+EYE+Math.sin(walk.p)*10,walk.z+Math.cos(walk.h)*c*10)};}
@@ -1040,8 +1088,8 @@ function applySlice(){const f=slice.from,deep=f==='front'||f==='back',max=(deep?
   if(!slice.on){n.set(0,0,-1);slicePlane.constant=1e6;}
   else if(f==='front'){n.set(0,0,-1);slicePlane.constant=D_ALL+1-d;}
   else if(f==='back'){n.set(0,0,1);slicePlane.constant=1-d;}
-  else if(f==='left'){n.set(1,0,0);slicePlane.constant=1-d;}
-  else{n.set(-1,0,0);slicePlane.constant=W_ALL+1-d;}
+  else if(f==='left'){n.set(1,0,0);slicePlane.constant=1-XL-d;}
+  else{n.set(-1,0,0);slicePlane.constant=XR+1-d;}
   const r=$('sliceRange');r.max=max;r.value=d;
   $('sliceLabel').textContent=d<=1?'Slide to cut into the barn from '+SLICE_WORDS[f]+'.':'Cutting away '+(d-1)+' ft from '+SLICE_WORDS[f]+'.';
   document.querySelectorAll('#slicePanel [data-from]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.from===f)));
@@ -1199,8 +1247,8 @@ $('mPaste').onclick=()=>{closeMenu();const token=++openToken;const ta=h('textare
   dialog('Open a barn',h('p',null,'Choose a file you saved from this app. It opens as a new project, and your other projects stay as they are.'),pick,ta,err,
     h('div',{class:'row'},(navigator.clipboard&&navigator.clipboard.readText)?h('button',{onclick:()=>{navigator.clipboard.readText().then(t=>{ta.value=t;open(t);},()=>{err.textContent='The clipboard could not be read. Tap in the box and choose Paste.';});}},'Paste and open'):null,
       h('button',{class:'primary',onclick:()=>open(ta.value)},'Open what I pasted'),h('button',{onclick:()=>{openToken++;closeDialog();}},'Cancel')));};
-$('mReset').onclick=()=>{closeMenu();dialog('Start over from the sketch?',h('p',null,'This puts the building back to the original sketch and brings back the example items. Undo will reverse it.'),
-  h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{pushUndo();applyState(defaultState());save();closeDialog();}},'Start over'),h('button',{onclick:closeDialog},'Cancel')));};
+$('mReset').onclick=()=>{closeMenu();dialog('Load your latest barn?',h('p',null,"This replaces what's on the screen with the barn Nick set up for you. If you changed something by mistake, this puts it back."),
+  h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{pushUndo();applyState(defaultState());save();closeDialog();toast('Your barn is loaded.');}},'Yes, load it'),h('button',{onclick:closeDialog},'Cancel')));};
 function help(){closeMenu();dialog("Welcome to Tom's Barn Builder",
   h('p',{class:'dims'},'Software by Nick Moore'),
   h('p',null,'This is a model of the barn with the new lean-tos. Nothing you do here can break anything, and Undo takes back the last change.'),
@@ -1215,7 +1263,7 @@ function help(){closeMenu();dialog("Welcome to Tom's Barn Builder",
   h('p',null,h('b',null,'Height & roof, Colors: '),'use the plus and minus buttons and the color circles to change how the barn is built and how it looks.'),
   h('p',null,h('b',null,'Blueprint: '),'shows flat drawings with measurements that you can save and print. Share sends a barn page with pictures and an Open in 3D button, or PDFs of pictures and the blueprint.'),
   h('p',null,h('b',null,'Hide: '),'the Hide button at the end of the bottom row tucks the menu away so you can see more of the barn. Show the menu brings it back.'),
-  h('p',null,h('b',null,'Menu: '),'has Share, Save to a file, Open a barn and this help. Its Settings page has name tags, Start over and Refresh, which loads the newest version of the app. Refreshing keeps your projects.'),
+  h('p',null,h('b',null,'Menu: '),'has Share, Save to a file, Open a barn and this help. Its Settings page has Refresh barn, which loads the barn as Nick last set it up, and Update app, which loads the newest version of the app. Updating keeps your projects.'),
   h('p',null,h('b',null,'Projects: '),'the Project button keeps separate versions of the barn, so you can try different ideas side by side.'),
   h('div',{class:'row'},h('button',{class:'primary',onclick:closeDialog},'Start')));}
 $('mHelp').onclick=help;
@@ -1240,7 +1288,7 @@ const cleanName=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,40);
 function uniqueName(base){let n=base,i=2;while(projects.some(p=>p.name===n))n=base+' '+(i++);return n;}
 function updateProjectButton(){const p=curProject(),b=$('btnProject');b.textContent='';b.append(h('span',{class:'wide-only'},'Project: '),p?p.name:'');b.setAttribute('aria-label','Project: '+(p?p.name:''));}
 function keepBroken(id){try{const raw=localStorage.getItem(KEY+'.p.'+id);if(raw)localStorage.setItem(KEY+'.p.'+id+'.bad',raw);}catch(e){}}
-function loadInto(id){const st=readProject(id);try{applyState(st&&st.walls?st:defaultState());}catch(e){keepBroken(id);applyState(defaultState());toast('That barn could not be opened, so the starting sketch is shown. A copy of it was kept.');}}
+function loadInto(id){const st=readProject(id);try{applyState(st&&st.walls?st:defaultState());}catch(e){keepBroken(id);applyState(defaultState());toast('That barn could not be opened, so your barn as Nick set it up is shown. A copy of it was kept.');}}
 function openProject(id){curId=id;saveProjects();undo.length=0;$('btnUndo').disabled=true;loadInto(id);updateProjectButton();}
 function newProject(name,state,shared){const id='p'+nid();projects.push({id,name,t:Date.now(),shared:!!shared});writeProject(id,state);openProject(id);}
 function deleteProject(id){goneIds.add(id);projects=projects.filter(p=>p.id!==id);try{localStorage.removeItem(KEY+'.p.'+id);}catch(e){}
@@ -1283,7 +1331,7 @@ function sheetWrap(n,title,scaleNote,body){const today=new Date().toLocaleDateSt
     sv.text(40,BH-60,"TOM'S BARN BUILDER",15,'start',true)+sv.text(40,BH-47,'Software by Nick Moore',9)+sv.text(40,BH-33,((curProject()||{}).name||'Barn')+' · Planning drawing, check measurements before building',10)+
     sv.text(BW/2,BH-52,title,20,'middle',true)+sv.text(BW/2,BH-36,scaleNote,10,'middle')+
     sv.text(BW-40,BH-56,'Sheet '+n+' of 4',13,'end',true)+sv.text(BW-40,BH-38,today,10,'end')+body+'</svg>';}
-function planSheet(tags){const sc=10,ox=(BW-W_ALL*sc)/2,oy=130,X=x=>ox+x*sc,Y=z=>oy+z*sc;let s='';
+function planSheet(tags){const sc=10,ox=(BW-W_ALL*sc)/2,oy=130,X=x=>ox+(x-XL)*sc,Y=z=>oy+z*sc;let s='';
   items.forEach(it=>{const d=dims(it);s+='<g transform="translate('+r1(X(it.x))+' '+r1(Y(it.z))+') rotate('+r1(it.r)+')">'+sv.rect(-d.L*sc/2,-d.W*sc/2,d.L*sc,d.W*sc,.8,'none','4 3')+
     (d.L*sc>50?sv.text(0,3,CAT[it.t].n,8,'middle'):'')+'</g>';});
   WALL_DEFS.forEach(d=>{const w=walls[d.id],ax=X(d.a[0]),ay=Y(d.a[1]),px=u=>ax+w.dx*u*sc,py=u=>ay+w.dz*u*sc;
@@ -1303,10 +1351,10 @@ function planSheet(tags){const sc=10,ox=(BW-W_ALL*sc)/2,oy=130,X=x=>ox+x*sc,Y=z=
     s+=sv.line(px(u),py(u),px(w.L),py(w.L),5);});
   const halo=t=>t.replace('<text ','<text paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" ');
   ZONES.forEach(zn=>{const dy=zn.n==='Barn'?-40:0;s+=halo(sv.text(X(zn.x+zn.w/2),Y(zn.z+zn.dp/2)+dy,zn.n.toUpperCase(),12,'middle',true))+halo(sv.text(X(zn.x+zn.w/2),Y(zn.z+zn.dp/2)+14+dy,zn.w+"' x "+zn.dp+"'",11,'middle'));});
-  s+=sv.dimH(X(0),X(14),oy-34,"14'-0\"")+sv.dimH(X(14),X(46),oy-34,"32'-0\"")+sv.dimH(X(46),X(60),oy-34,"14'-0\"")+sv.dimH(X(0),X(60),oy-62,"60'-0\" overall");
-  s+=sv.dimV(Y(0),Y(24),ox-34,"24'-0\"")+sv.dimV(Y(24),Y(48),ox-34,"24'-0\"")+sv.dimV(Y(0),Y(48),ox-62,"48'-0\" overall");
-  s+=sv.text(BW/2,oy-84,'BACK',12,'middle',true)+sv.text(BW/2,Y(48)+34,'FRONT',12,'middle',true)+sv.text(ox-88,Y(24),'LEFT',12,'middle',true,-90)+sv.text(X(60)+30,Y(24),'RIGHT',12,'middle',true,90);
-  const kx=X(60)+58;['Thick line: solid wall','Dashed line with squares:','open side with posts','Dotted line: wall removed','Dashed boxes: vehicles','and equipment','Circled numbers match','the door list on sheet 4'].forEach((t,i)=>{s+=sv.text(kx,oy+20+i*15,t,10);});
+  s+=sv.dimH(X(XL),X(XA),oy-34,fi(LW))+sv.dimH(X(XA),X(XB),oy-34,fi(XB-XA))+sv.dimH(X(XB),X(XR),oy-34,fi(LW))+sv.dimH(X(XL),X(XR),oy-62,fi(W_ALL)+" overall");
+  s+=sv.dimV(Y(0),Y(SHOP_D),ox-34,fi(SHOP_D))+sv.dimV(Y(SHOP_D),Y(48),ox-34,fi(D_ALL-SHOP_D))+sv.dimV(Y(0),Y(48),ox-62,fi(D_ALL)+" overall");
+  s+=sv.text(BW/2,oy-84,'BACK',12,'middle',true)+sv.text(BW/2,Y(48)+34,'FRONT',12,'middle',true)+sv.text(ox-88,Y(24),'LEFT',12,'middle',true,-90)+sv.text(X(XR)+30,Y(24),'RIGHT',12,'middle',true,90);
+  const kx=X(XR)+58;['Thick line: solid wall','Dashed line with squares:','open side with posts','Dotted line: wall removed','Dashed boxes: vehicles','and equipment','Circled numbers match','the door list on sheet 4'].forEach((t,i)=>{s+=sv.text(kx,oy+20+i*15,t,10);});
   return sheetWrap(1,'FLOOR PLAN','Scale: 1 inch = 10 feet when printed on letter paper',s);}
 function elevScale(){const top=ridge()+2;return [10,8,6.25,5].find(s=>top*s<=270)||5;}
 function opFace(x0,base,sc,o,tag){const w=o.w*sc,hh=o.eh*sc,y=base-(o.k+o.eh)*sc;let s=sv.rect(x0,y,w,hh,1.2,'#ffffff');
@@ -1321,14 +1369,14 @@ function wallFaces(faces,X,base,sc,tags){let s='';faces.forEach(([id,at])=>{cons
     if(w.state==='solid')w.ops.forEach(o=>{s+=opFace(sd>0?xa+(o.u-o.w/2)*sc:xa-(o.u+o.w/2)*sc,base,sc,o,tags.find(t=>t.o===o));});
     else{if(w.state==='open')postsAt(w).forEach(u=>{const hh=hAt(w,u)*sc;s+=sv.rect(xa+sd*u*sc-2.5,base-hh,5,hh,.8,'#ffffff');});
       s+=sv.text((xa+xb)/2,base-22,w.state==='open'?'OPEN':'NO WALL',10,'middle');}});return s;}
-function endElevation(title,base,sc,mirror,faces,tags){const ox=(BW-W_ALL*sc)/2,X=x=>ox+(mirror?W_ALL-x:x)*sc,Yh=v=>base-v*sc;let s='';
+function endElevation(title,base,sc,mirror,faces,tags){const ox=(BW-W_ALL*sc)/2,X=x=>ox+(mirror?XR-x:x-XL)*sc,Yh=v=>base-v*sc;let s='';
   const lo=leanLo(),hi=leanHi(),e=eave(),r=ridge(),right=ox+W_ALL*sc;
-  s+=sv.poly([[X(0),Yh(0)],[X(0),Yh(lo)],[X(14),Yh(hi)],[X(14),Yh(e)],[X(30),Yh(r)],[X(46),Yh(e)],[X(46),Yh(hi)],[X(60),Yh(lo)],[X(60),Yh(0)]],1.6);
+  s+=sv.poly([[X(XL),Yh(0)],[X(XL),Yh(lo)],[X(14),Yh(hi)],[X(14),Yh(e)],[X(30),Yh(r)],[X(46),Yh(e)],[X(46),Yh(hi)],[X(XR),Yh(lo)],[X(XR),Yh(0)]],1.6);
   s+=sv.line(X(14),Yh(0),X(14),Yh(hi),1)+sv.line(X(46),Yh(0),X(46),Yh(hi),1)+sv.line(ox-70,base,right+110,base,2.2);
   s+=wallFaces(faces,X,base,sc,tags);
   s+=sv.text(ox,Yh(r)-12,title,14,'start',true)+sv.text(right,Yh(r)-12,'Roof pitch '+P.pitch+' in 12',11,'end');
   s+=sv.dimV(Yh(lo),base,ox-26,fi(lo))+sv.dimV(Yh(e),base,right+30,fi(e)+' wall')+sv.dimV(Yh(r),base,right+66,fi(r)+' peak');
-  [[0,14],[14,46],[46,60]].forEach(([a,b])=>{s+=sv.dimH(Math.min(X(a),X(b)),Math.max(X(a),X(b)),base+30,fi(b-a));});
+  [[XL,XA],[XA,XB],[XB,XR]].forEach(([a,b])=>{s+=sv.dimH(Math.min(X(a),X(b)),Math.max(X(a),X(b)),base+30,fi(b-a));});
   return s;}
 function sideElevation(title,base,sc,mirror,faces,tags){const ox=(BW-D_ALL*sc)/2,X=z=>ox+(mirror?D_ALL-z:z)*sc,Yh=v=>base-v*sc;let s='';
   const lo=leanLo(),hi=leanHi(),e=eave(),r=ridge(),xa=ox-sc,rw=(D_ALL+2)*sc,right=ox+D_ALL*sc;
@@ -1350,7 +1398,7 @@ function listSheet(tags){let s='',y=70,y2=70;const L=44,R=660,row=17;
     s+=sv.text(L+4,y,t.n,11,'start',true)+sv.text(L+34,y,t.o.t==='slider'&&t.o.d?'Sliding door, one way':OPS[t.o.t].n,11)+sv.text(L+150,y,t.w.def.n,11)+sv.text(L+372,y,fi(t.o.w)+' x '+fi(t.o.eh),11)+sv.text(L+480,y,fi(t.o.u-t.o.w/2)+' from '+(alongX?'left':'back'),11);y+=row;});
   if(tags.length>32)s+=sv.text(L,y,'and '+(tags.length-32)+' more',11);
   s+=head(R,y2,'BUILDING');y2+=26;
-  fact('Overall size',"60'-0\" x 48'-0\"");fact('Floor area',(W_ALL*D_ALL).toLocaleString()+' sq ft');fact('Main wall height',fi(eave()));fact('Roof pitch',P.pitch+' in 12');fact('Peak height',fi(ridge()));
+  fact('Overall size',fi(W_ALL)+' x '+fi(D_ALL));fact('Floor area',(W_ALL*D_ALL).toLocaleString()+' sq ft');fact('Main wall height',fi(eave()));fact('Roof pitch',P.pitch+' in 12');fact('Peak height',fi(ridge()));
   fact('Lean-to outside height',fi(leanLo()));fact('Lean-to height at barn wall',fi(leanHi()));fact('Siding',colorName('siding'));fact('Roof',colorName('roof'));fact('Doors and trim',colorName('door'));
   y2+=14;s+=head(R,y2,'OPEN SIDES AND REMOVED WALLS');y2+=26;
   const open=WALL_DEFS.filter(d=>walls[d.id].state!=='solid'); if(!open.length){s+=sv.text(R,y2,'Every wall is solid.',11);y2+=row;}
@@ -1363,8 +1411,8 @@ function listSheet(tags){let s='',y=70,y2=70;const L=44,R=660,row=17;
 function blueprintSheets(){const tags=opTags(),sc=elevScale(),note='Scale: 1 inch = '+(100/sc)+' feet when printed on letter paper',top=(ridge()+3)*sc;
   const a=70+top,b=a+100+top;
   return [planSheet(tags),
-    sheetWrap(2,'FRONT AND BACK',note,endElevation('FRONT (the overhead door end)',a,sc,false,[['lw-s',0],['s-main',14],['le-s',46]],tags)+endElevation('BACK',b,sc,true,[['shop-n',0],['n-main',14],['le-n',46]],tags)),
-    sheetWrap(3,'LEFT AND RIGHT SIDES',note,sideElevation('LEFT SIDE',a,sc,false,[['shop-w',0],['lw-w',24]],tags)+sideElevation('RIGHT SIDE',b,sc,true,[['le-e',0]],tags)),
+    sheetWrap(2,'FRONT AND BACK',note,endElevation('FRONT (the overhead door end)',a,sc,false,[['lw-s',XL],['s-main',14],['le-s',46]],tags)+endElevation('BACK',b,sc,true,[['shop-n',XL],['n-main',14],['le-n',46]],tags)),
+    sheetWrap(3,'LEFT AND RIGHT SIDES',note,sideElevation('LEFT SIDE',a,sc,false,[['shop-w',0],['lw-w',SHOP_D]],tags)+sideElevation('RIGHT SIDE',b,sc,true,[['le-e',0]],tags)),
     listSheet(tags)];}
 const dlPromise=(window.claude&&typeof window.claude.use==='function')?window.claude.use('downloads').catch(()=>null):null;
 const bpStatus=m=>{$('bpStatus').textContent=m;};
@@ -1385,7 +1433,7 @@ async function barnPageFile(){const st=getState(),name=(curProject()||{}).name||
   const link=canLink?await shareTextAsync(st):null,views=captureViews(),pics=[];
   for(const i of [0,2])if(views[i])pics.push([views[i][0],await shrinkJpeg(views[i][1],1100)]);
   const e=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const facts=[['Size','60 ft × 48 ft'],['Wall height',ft(eave())],['Roof pitch',P.pitch+' in 12'],['Siding',colorName('siding')],['Roof',colorName('roof')],['Vehicles and equipment',String(items.length)]];
+  const facts=[['Size',W_ALL+' ft × '+D_ALL+' ft'],['Wall height',ft(eave())],['Roof pitch',P.pitch+' in 12'],['Siding',colorName('siding')],['Roof',colorName('roof')],['Vehicles and equipment',String(items.length)]];
   const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(name)+" - Tom's Barn Builder</title>"+
     '<style>body{margin:0;font:17px/1.45 -apple-system,Helvetica,Arial,sans-serif;background:#f3f5f1;color:#1c2a3a}main{max-width:720px;margin:0 auto;padding:20px 16px 40px}'+
     'h1{font-size:28px;margin:0 0 2px}.by{color:#5d6570;font-size:14px;margin:0 0 18px}.go{display:block;text-align:center;background:#1f4fd1;color:#fff;text-decoration:none;font-weight:600;font-size:20px;padding:16px;border-radius:12px;margin:0 0 8px}'+
@@ -1546,6 +1594,6 @@ window.addEventListener('hashchange',async()=>{const o=await readIncoming();if(o
 if(/BARN[1-5]/i.test(location.search+location.hash)||/^[?#](b\b|b=|barn)/i.test(location.search+location.hash))readIncoming().then(o=>{if(o)offerIncoming(o);});
 else if(!saved&&!seenHelp)help();
 updateInstall(); maybeInstallBar(); applyLayers();
-window.__barn={walk,tryStep,startWalk,endWalk,getState,applyState,walls,cam,items:()=>items,blueprintSheets,captureViews,barnPageFile,encodeLink,encodeLinkAsync,decode,decodeAsync,compactState};
+window.__barn={walk,tryStep,snapStairs,startWalk,endWalk,getState,applyState,walls,cam,items:()=>items,blueprintSheets,captureViews,barnPageFile,encodeLink,encodeLinkAsync,decode,decodeAsync,compactState};
 })();
 </script>
