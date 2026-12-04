@@ -55,8 +55,8 @@ for(const s of ['front','left','back','right','top'])await T(p,'quick view '+s,a
 await T(p,'eye level',async()=>{await tapSel(p,'[data-snap="front"]');await tapSel(p,'#snapEye');await p.waitForTimeout(600);const y=await p.evaluate(()=>window.__barn.cam.position.y);return y<7?true:'y='+y.toFixed(1);});
 await tapSel(p,'#snapEye');await p.waitForTimeout(500);
 // layers
-await T(p,'layers toggle and restore',async()=>{await tapSel(p,'#btnLayers');for(const k of ['walls','items','loft','tags','floor','grid'])await tapSel(p,'label[for="lay-'+k+'"]');
-  const off=await p.evaluate(()=>window.__barn.items().every(i=>!i.g.visible));for(const k of ['walls','items','loft','tags','floor','grid'])await tapSel(p,'label[for="lay-'+k+'"]');
+await T(p,'layers toggle and restore',async()=>{await tapSel(p,'#btnLayers');for(const k of ['walls','items','loft','hvac','tags','floor','grid'])await tapSel(p,'label[for="lay-'+k+'"]');
+  const off=await p.evaluate(()=>window.__barn.items().every(i=>!i.g.visible));for(const k of ['walls','items','loft','hvac','tags','floor','grid'])await tapSel(p,'label[for="lay-'+k+'"]');
   const on=await p.evaluate(()=>window.__barn.items().every(i=>i.g.visible));await tapSel(p,'#btnLayers');return off&&on;});
 // slice & measure
 await T(p,'slice from pad',async()=>{await tapSel(p,'#btnSlice');const o=await p.$eval('#slicePanel',e=>!e.hidden);await tapSel(p,'#slicePanel [data-from="left"]');await tapSel(p,'#sliceOff');return o;});

@@ -59,7 +59,14 @@ r=await p.$eval('#modal',e=>e.innerText);res(/Load your latest barn/i.test(r)&&/
 await p.click('#modal button:has-text("Yes, load it")');
 r=await ev(()=>{const s=window.__barn.getState();return [s.items.length,s.b.siding];});res(r[0]===18&&r[1]==='#5f7890','loads his barn back',JSON.stringify(r));
 r=await p.$eval('#toast',e=>e.textContent);res(r==='Your barn is loaded.','says it is loaded',r);
-r=await ev(()=>JSON.parse(localStorage.getItem('poleBarnPlanner.v1.layers')));res(r&&r.roof===true&&r.trusses===true,'roof and trusses turned on',JSON.stringify(r));
+r=await ev(()=>JSON.parse(localStorage.getItem('poleBarnPlanner.v1.layers')));res(r&&r.roof===true&&r.trusses===true&&r.hvac!==false,'roof, trusses and heating turned on',JSON.stringify(r));
+// Heating layer
+await ev(()=>document.getElementById('btnLayers').click());
+r=await ev(()=>{const cb=document.getElementById('lay-hvac');const lab=cb.parentElement.textContent;cb.click();
+  const it=window.__barn.items();const heat=it.filter(i=>['jacketstove','duct','damper','transfer','shield'].includes(i.t));
+  const out=[lab,heat.length,heat.every(i=>!i.g.visible),it.filter(i=>!heat.includes(i)).every(i=>i.g.visible)];cb.click();out.push(heat.every(i=>i.g.visible));return out;});
+await ev(()=>document.getElementById('btnLayers').click());
+res(/Heating/.test(r[0])&&r[1]>=5&&r[2]&&r[3]&&r[4],'Heating layer hides only the stove and ducts, and brings them back',JSON.stringify(r));
 await p.click('#btnUndo');r=await ev(()=>window.__barn.getState().items.length);res(r===0,'Undo brings back what was there',r);
 // blueprint sizes
 r=(await ev(()=>window.__barn.blueprintSheets().join(''))).replace(/&#39;/g,"'").replace(/&quot;/g,'"');
